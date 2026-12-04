@@ -22,7 +22,13 @@ import {
 import { db } from '@/db'
 import type { Activity, ActivityDefaults, ActivityType, Attachment, TimeSlot, Trip } from '@/types'
 import { ACTIVITY_TYPE_ORDER, activityMeta } from '@/lib/activityMeta'
-import { TIME_SLOT_META, TIME_SLOT_ORDER, compactDateRange, todayKey } from '@/lib/dates'
+import {
+  TIME_SLOT_META,
+  TIME_SLOT_ORDER,
+  compactDateRange,
+  formatTimeValue,
+  todayKey,
+} from '@/lib/dates'
 import { newId } from '@/lib/id'
 import { ATTACHMENT_ACCEPT, prepareAttachment } from '@/lib/images'
 import { createActivity, deleteAttachment, saveAttachment, updateActivity } from '@/lib/repo'
@@ -34,6 +40,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Field } from '@/components/ui/Field'
 import { DateInput } from '@/components/ui/DateInput'
 import { TimeInput } from '@/components/ui/TimeInput'
+import type { TimeInputHandle } from '@/components/ui/TimeInput'
 import { AttachmentTile } from '@/components/attachments/AttachmentTile'
 
 interface StagedFile {
@@ -64,6 +71,8 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
   const [endDate, setEndDate] = useState(activity?.endDate ?? '')
   const [startTime, setStartTime] = useState(activity?.startTime ?? defaults?.startTime ?? '')
   const [endTime, setEndTime] = useState(activity?.endTime ?? '')
+  const [startIncomplete, setStartIncomplete] = useState(false)
+  const [endIncomplete, setEndIncomplete] = useState(false)
   const [timeSlot, setTimeSlot] = useState<TimeSlot>(activity?.timeSlot ?? 'morning')
   const [timing, setTiming] = useState<TimingMode>(
     activity?.timeSlot ? 'slot' : activity?.startTime || activity?.endTime ? 'time' : 'anytime',
@@ -80,6 +89,8 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
   const [staged, setStaged] = useState<StagedFile[]>([])
   const [removedIds, setRemovedIds] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const startTimeRef = useRef<TimeInputHandle>(null)
+  const endTimeRef = useRef<TimeInputHandle>(null)
   const stagedRef = useRef<StagedFile[]>([])
 
   useEffect(() => {
@@ -196,6 +207,26 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
     if (endDate && endDate < date) {
       setError('The end date needs to come after the start date.')
       return
+    }
+    if (timing === 'time') {
+      // Clicking a button normally blurs the field first, but blur explicitly so
+      // the native control reports a partly typed time before we validate.
+      const active = document.activeElement
+      if (active instanceof HTMLInputElement && active.type === 'time') active.blur()
+
+      const startPartial = startTimeRef.current?.isIncomplete() ?? false
+      const endPartial = endTimeRef.current?.isIncomplete() ?? false
+      setStartIncomplete(startPartial)
+      setEndIncomplete(endPartial)
+
+      if (startPartial || endPartial) {
+        setError(
+          startPartial && endPartial
+            ? 'Both times are incomplete. Add the hour and minute, or clear them.'
+            : `The ${startPartial ? 'start' : 'end'} time is incomplete. Add the hour and minute, or clear it.`,
+        )
+        return
+      }
     }
     if (timing === 'time' && endTime && !startTime) {
       setError('Add a start time before an end time.')
@@ -463,12 +494,16 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-3">
             <p className="field-label mb-0">Timing</p>
-            {timing === 'time' && (startTime || endTime) ? (
+            {timing === 'time' && (startTime || endTime || startIncomplete || endIncomplete) ? (
               <button
                 type="button"
                 onClick={() => {
+                  startTimeRef.current?.clear()
+                  endTimeRef.current?.clear()
                   setStartTime('')
                   setEndTime('')
+                  setStartIncomplete(false)
+                  setEndIncomplete(false)
                 }}
                 className="text-[9px] font-extrabold uppercase tracking-[0.1em] text-muted transition hover:text-fg"
               >
@@ -486,7 +521,11 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
               <button
                 key={option.value}
                 type="button"
-                onClick={() => setTiming(option.value)}
+                onClick={() => {
+                  setTiming(option.value)
+                  setStartIncomplete(false)
+                  setEndIncomplete(false)
+                }}
                 className={cn(
                   'rounded-xl px-1 py-2 text-[9px] font-extrabold uppercase tracking-[0.05em] transition',
                   timing === option.value
@@ -507,19 +546,41 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
                   label="Start time"
                   htmlFor="activity-start"
                   icon={<Clock className="h-3 w-3" />}
+                  error={startIncomplete ? 'Incomplete — add the hour and minute.' : undefined}
                 >
-                  <TimeInput id="activity-start" value={startTime} onChange={setStartTime} />
+                  <TimeInput
+                    ref={startTimeRef}
+                    id="activity-start"
+                    value={startTime}
+                    onChange={setStartTime}
+                    onIncompleteChange={setStartIncomplete}
+                    invalid={startIncomplete}
+                  />
                 </Field>
                 <Field
                   label="End time"
                   htmlFor="activity-end"
                   icon={<Clock className="h-3 w-3" />}
+                  error={endIncomplete ? 'Incomplete — add the hour and minute.' : undefined}
                 >
-                  <TimeInput id="activity-end" value={endTime} onChange={setEndTime} />
+                  <TimeInput
+                    ref={endTimeRef}
+                    id="activity-end"
+                    value={endTime}
+                    onChange={setEndTime}
+                    onIncompleteChange={setEndIncomplete}
+                    invalid={endIncomplete}
+                  />
                 </Field>
               </div>
-              <p className="mt-1.5 text-[11px] font-medium text-muted/60">
-                Optional — leave both blank for any time. You can always clear a time with the button above.
+              <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-muted/60">
+                {startTime && endTime
+                  ? `Scheduled ${formatTimeValue(startTime)} – ${formatTimeValue(endTime)}.`
+                  : startTime
+                    ? `Starts at ${formatTimeValue(startTime)}.`
+                    : endTime
+                      ? `Ends at ${formatTimeValue(endTime)}.`
+                      : 'No time set — optional. Leave both blank for any time.'}
               </p>
             </div>
           ) : timing === 'slot' ? (

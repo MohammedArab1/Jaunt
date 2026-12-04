@@ -150,6 +150,87 @@ test('keeps time order unless the day is manually reordered', async ({ page }) =
   await expect(page.getByText('Custom order')).toHaveCount(0)
 })
 
+test('flags an incomplete time instead of silently dropping it', async ({ page }) => {
+  await onboard(page, 'Clock')
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  await page.getByLabel('What is it?').fill('Half-timed plan')
+  await page.getByRole('button', { name: 'Time', exact: true }).click()
+
+  const start = page.getByLabel('Start time', { exact: true })
+  await expect(page.getByText('Set a time').first()).toBeVisible()
+
+  await start.focus()
+  await page.keyboard.type('9')
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+
+  await expect(page.getByRole('alert')).toContainText('start time is incomplete')
+  await expect(page.getByText('Incomplete — add the hour and minute.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View Half-timed plan' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Clear times' }).click()
+  await expect(page.getByText('Incomplete — add the hour and minute.')).toHaveCount(0)
+  await expect(page.getByText('Set a time').first()).toBeVisible()
+
+  await start.fill('09:30')
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+
+  await expect(page.getByRole('button', { name: 'View Half-timed plan' })).toBeVisible()
+  await expect(page.getByText('9:30 AM').first()).toBeVisible()
+})
+
+test('clears a half-entered time instead of saving it', async ({ page }) => {
+  await onboard(page, 'Half')
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  await page.getByLabel('What is it?').fill('Cleared time')
+  await page.getByRole('button', { name: 'Time', exact: true }).click()
+
+  const start = page.getByLabel('Start time', { exact: true })
+  await start.focus()
+  await page.keyboard.type('9')
+  await start.blur()
+  await expect(page.getByText('Incomplete — add the hour and minute.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Clear times' }).click()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+
+  await expect(page.getByRole('button', { name: 'View Cleared time' })).toBeVisible()
+  await expect(page.getByText('Any time').first()).toBeVisible()
+})
+
+test('re-enters a half-entered time from anywhere in the field', async ({ page }) => {
+  await onboard(page, 'Click')
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  await page.getByLabel('What is it?').fill('Clickable time')
+  await page.getByRole('button', { name: 'Time', exact: true }).click()
+
+  const start = page.getByLabel('Start time', { exact: true })
+  await start.focus()
+  await page.keyboard.type('9')
+  await start.blur()
+  await expect(page.getByText('Incomplete — add the hour and minute.')).toBeVisible()
+
+  const box = await start.boundingBox()
+  expect(box).not.toBeNull()
+  if (!box) return
+  await expect(page.locator('#activity-start + span')).toHaveCSS('user-select', 'none')
+
+  // Safari can focus an inner time segment without firing focus/focusin, so
+  // pointerdown alone must dismiss the label.
+  await start.dispatchEvent('pointerdown')
+  await expect(page.locator('#activity-start + span')).toBeHidden()
+
+  await start.click({ position: { x: box.width - 24, y: box.height / 2 } })
+  await expect(start).toBeFocused()
+  await expect(page.locator('#activity-start + span')).toBeHidden()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
+  expect(await start.evaluate((input: HTMLInputElement) => input.validity.badInput)).toBe(false)
+
+  await start.fill('09:30')
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Clickable time' })).toBeVisible()
+  await expect(page.getByText('9:30 AM').first()).toBeVisible()
+})
+
 test('drags a plan to another day', async ({ page }) => {
   await onboard(page, 'Mover')
   const dayOne = localDayKey(0)
