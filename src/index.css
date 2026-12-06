@@ -452,10 +452,6 @@ input[type="time"]:focus {
   }
 }
 
-html[data-standalone="true"] {
-  touch-action: pan-x pan-y;
-}
-
 /* iOS Safari zooms the whole page when a focused form control is smaller than
    16px. Keep the controls at 16px on touch-sized screens instead of disabling
    pinch zoom with maximum-scale. */
