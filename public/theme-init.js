@@ -1,5 +1,23 @@
 (function () {
   try {
+    var standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    if (standalone) {
+      var viewport = document.querySelector('meta[name="viewport"]')
+      if (viewport) {
+        viewport.setAttribute(
+          'content',
+          'width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no',
+        )
+      }
+      document.documentElement.setAttribute('data-standalone', 'true')
+    }
+  } catch (_error) {
+    // Viewport configuration is best-effort; never block the theme boot.
+  }
+
+  try {
     var modes = ['light', 'dark', 'system']
     var accents = ['coral', 'sun', 'mint', 'sky', 'violet', 'punch', 'lime']
     var stored = window.localStorage.getItem('jaunt.appearance')

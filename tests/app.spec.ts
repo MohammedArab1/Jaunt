@@ -291,6 +291,7 @@ test('keeps mobile form controls at 16px to prevent focus zoom', async ({ page }
       return {
         id,
         display: getComputedStyle(input).display,
+        appearance: getComputedStyle(input).appearance,
         width: input.getBoundingClientRect().width,
         parentWidth: parent.getBoundingClientRect().width,
       }
@@ -298,6 +299,7 @@ test('keeps mobile form controls at 16px to prevent focus zoom', async ({ page }
   )
   for (const input of temporalInputs) {
     expect(input.display, `${input.id} should fill its container`).toBe('block')
+    expect(input.appearance, `${input.id} should not use the native iOS pill sizing`).toBe('none')
     expect(input.width, `${input.id} should fill its container`).toBeGreaterThan(input.parentWidth - 2)
   }
 

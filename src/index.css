@@ -124,6 +124,8 @@
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+    line-height: 1.25;
+    overflow: hidden;
     min-height: 3rem;
   }
 
@@ -437,6 +439,21 @@ input[type="time"]:focus {
     bottom: var(--keyboard-inset);
     max-height: var(--app-vv-height);
   }
+}
+
+/* iOS gives native date/time controls an intrinsic width derived from their
+   picker UI. Removing the native appearance lets our field sizing win while
+   keeping the native drum-roll picker on tap. */
+@media (pointer: coarse) {
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+html[data-standalone="true"] {
+  touch-action: pan-x pan-y;
 }
 
 /* iOS Safari zooms the whole page when a focused form control is smaller than
