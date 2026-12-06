@@ -95,18 +95,25 @@ async function expectTouchControlFonts(page: Page) {
   }
 }
 
-async function simulateKeyboardOpen(page: Page) {
+async function simulateKeyboardOpen(page: Page, offsetTop = 80) {
   await page.setViewportSize({ width: 390, height: 500 })
-  await page.evaluate(() => {
+  await page.evaluate((offset) => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 844 })
+    if (offset > 0) {
+      Object.defineProperty(window.visualViewport!, 'offsetTop', {
+        configurable: true,
+        get: () => offset,
+      })
+    }
     window.visualViewport?.dispatchEvent(new Event('resize'))
-  })
+  }, offsetTop)
   await page.waitForTimeout(400)
 }
 
 async function simulateKeyboardClosed(page: Page) {
   await page.evaluate(() => {
     delete (window as unknown as { innerHeight?: number }).innerHeight
+    delete (window.visualViewport as unknown as { offsetTop?: number }).offsetTop
     window.visualViewport?.dispatchEvent(new Event('resize'))
   })
   await page.setViewportSize({ width: 390, height: 844 })
@@ -276,6 +283,24 @@ test('keeps mobile form controls at 16px to prevent focus zoom', async ({ page }
   await expectTouchControlFonts(page)
   await page.getByRole('button', { name: 'Time', exact: true }).click()
   await expectTouchControlFonts(page)
+
+  const temporalInputs = await page.evaluate(() =>
+    ['activity-date', 'activity-start', 'activity-end'].map((id) => {
+      const input = document.getElementById(id) as HTMLInputElement
+      const parent = input.parentElement as HTMLElement
+      return {
+        id,
+        display: getComputedStyle(input).display,
+        width: input.getBoundingClientRect().width,
+        parentWidth: parent.getBoundingClientRect().width,
+      }
+    }),
+  )
+  for (const input of temporalInputs) {
+    expect(input.display, `${input.id} should fill its container`).toBe('block')
+    expect(input.width, `${input.id} should fill its container`).toBeGreaterThan(input.parentWidth - 2)
+  }
+
   await page.keyboard.press('Escape')
 
   await page.goto('/trips')
@@ -317,6 +342,7 @@ test('keeps the tab bar and sheet actions out of the keyboard space', async ({ p
 
   const height = await dialog.evaluate((element) => element.getBoundingClientRect().height)
   expect(height).toBeLessThanOrEqual(500)
+  await expect(dialog).toHaveCSS('top', '80px')
 
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await simulateKeyboardClosed(page)

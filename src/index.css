@@ -59,6 +59,7 @@
 
   html {
     min-height: 100%;
+    font-size: 16px;
     background: var(--color-page);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     scrollbar-width: thin;
@@ -118,6 +119,11 @@
   input[type="date"],
   input[type="time"] {
     color-scheme: dark;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     min-height: 3rem;
   }
 
@@ -422,6 +428,7 @@ input[type="time"]:focus {
 
 @media (max-width: 639px) {
   html[data-keyboard="open"] .sheet-panel[data-full="true"] {
+    top: var(--app-vv-offset);
     height: var(--app-vv-height);
     max-height: var(--app-vv-height);
   }

@@ -13,8 +13,10 @@ import { ToastProvider } from '@/context/ToastContext'
 import { InstallProvider } from '@/context/InstallContext'
 import { SyncProvider } from '@/context/SyncContext'
 import { installFocusOriginTracker } from '@/lib/focusOrigin'
+import { lockStandaloneViewportZoom } from '@/lib/standaloneViewport'
 
 installFocusOriginTracker()
+lockStandaloneViewportZoom()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

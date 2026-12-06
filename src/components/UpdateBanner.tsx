@@ -1,13 +1,50 @@
+import { useEffect, useRef } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { RefreshCw, X } from 'lucide-react'
 
 export function UpdateBanner() {
+  const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined)
+  const checkingRef = useRef(false)
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     immediate: true,
+    onRegisteredSW: (_url, registration) => {
+      registrationRef.current = registration
+    },
   })
+
+  useEffect(() => {
+    const check = () => {
+      if (!navigator.onLine || checkingRef.current || !registrationRef.current) return
+      checkingRef.current = true
+      void registrationRef.current
+        .update()
+        .catch(() => undefined)
+        .finally(() => {
+          checkingRef.current = false
+        })
+    }
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+
+    const interval = window.setInterval(check, 15 * 60 * 1000)
+    const initialCheck = window.setTimeout(check, 3_000)
+    window.addEventListener('focus', check)
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', checkWhenVisible)
+
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(initialCheck)
+      window.removeEventListener('focus', check)
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', checkWhenVisible)
+    }
+  }, [])
 
   if (!needRefresh) return null
 
