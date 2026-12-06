@@ -9,6 +9,7 @@ import { activityScheduleLabel, compactDateRange, formatDay } from '@/lib/dates'
 import { packingCategoryLabel } from '@/lib/packing'
 import { useProfile } from '@/context/ProfileContext'
 import { useActivityViews } from '@/context/ActivityViews'
+import { useFinePointer } from '@/hooks/useFinePointer'
 import { cssVars, hexAlpha, pluralize } from '@/lib/utils'
 import { Page } from '@/components/ui/Page'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -40,6 +41,7 @@ export function SearchPage() {
   const { profile } = useProfile()
   const profileId = profile?.id ?? ''
   const { openDetail } = useActivityViews()
+  const finePointer = useFinePointer()
   const [query, setQuery] = useState('')
 
   const trips = useLiveQuery(
@@ -133,19 +135,25 @@ export function SearchPage() {
         <input
           type="text"
           role="searchbox"
-          autoFocus
+          aria-label="Search"
+          autoFocus={finePointer}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search trips, plans, packing, places, confirmations…"
-          className="field h-12 pl-11 pr-11 text-base"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          }}
+          placeholder="Search trips, plans, places…"
+          className="field h-12 pl-11 pr-12 text-base"
           enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
         />
         {query ? (
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-fg/[0.06] hover:text-fg"
+            className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-fg/[0.06] hover:text-fg"
             aria-label="Clear search"
           >
             <X className="h-4 w-4" />

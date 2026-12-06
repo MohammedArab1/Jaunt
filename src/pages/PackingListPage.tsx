@@ -481,7 +481,7 @@ export function PackingListPage() {
                   type="button"
                   onClick={() => void addAllSuggestions()}
                   disabled={suggestionBusy}
-                  className="btn btn-secondary h-8 shrink-0 px-3 text-[9px]"
+                  className="btn btn-secondary tap-target h-8 shrink-0 px-3 text-[9px]"
                 >
                   {suggestionBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                   Add all

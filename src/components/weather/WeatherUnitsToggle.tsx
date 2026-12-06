@@ -17,7 +17,7 @@ export function WeatherUnitsToggle({ className }: { className?: string }) {
           onClick={() => setUnits(option)}
           aria-pressed={units === option}
           className={cn(
-            'rounded-full px-2 py-1 text-[9px] font-extrabold transition',
+            'rounded-full px-3 py-1.5 text-[10px] font-extrabold transition',
             units === option ? 'bg-fg/10 text-fg' : 'text-muted hover:text-fg',
           )}
         >

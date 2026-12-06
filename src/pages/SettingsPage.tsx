@@ -230,7 +230,7 @@ function GuestSettingsPage() {
             <button
               type="button"
               onClick={() => setAddOpen(true)}
-              className="btn btn-secondary h-8 px-3 text-[10px]"
+              className="btn btn-secondary tap-target h-9 px-3 text-[10px]"
             >
               <Plus className="h-3 w-3" />
               Add
@@ -375,7 +375,7 @@ function GuestSettingsPage() {
             href={FEEDBACK_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="transition hover:text-fg"
+            className="inline-flex min-h-8 items-center px-1 transition hover:text-fg"
           >
             Feedback
           </a>
@@ -383,7 +383,7 @@ function GuestSettingsPage() {
             href={REPOSITORY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="transition hover:text-fg"
+            className="inline-flex min-h-8 items-center px-1 transition hover:text-fg"
           >
             Open source
           </a>

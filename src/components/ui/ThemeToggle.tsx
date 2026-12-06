@@ -9,7 +9,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => setMode(next)}
-      className="btn-icon h-10 w-10"
+      className="btn-icon"
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
     >

@@ -14,7 +14,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { db } from '@/db'
 import type { Attachment } from '@/types'
 import { activityMeta } from '@/lib/activityMeta'
@@ -41,9 +41,10 @@ interface ActivityDetailProps {
   activityId: string
   onClose: () => void
   onEdit: (activity: import('@/types').Activity) => void
+  returnFocusTo?: HTMLElement | null
 }
 
-export function ActivityDetail({ activityId, onClose, onEdit }: ActivityDetailProps) {
+export function ActivityDetail({ activityId, onClose, onEdit, returnFocusTo }: ActivityDetailProps) {
   const activity = useLiveQuery(async () => (await db.activities.get(activityId)) ?? null, [activityId])
   const trip = useLiveQuery(
     async () => {
@@ -62,10 +63,11 @@ export function ActivityDetail({ activityId, onClose, onEdit }: ActivityDetailPr
   const [busy, setBusy] = useState(false)
   const { toast } = useToast()
   const navigate = useNavigate()
+  const location = useLocation()
 
   if (activity === undefined) {
     return (
-      <Sheet open onOpenChange={(open) => !open && onClose()} title="Plan">
+      <Sheet open onOpenChange={(open) => !open && onClose()} title="Plan" manageHistory={false} returnFocusTo={returnFocusTo}>
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-coral" />
         </div>
@@ -79,6 +81,8 @@ export function ActivityDetail({ activityId, onClose, onEdit }: ActivityDetailPr
         open
         onOpenChange={(open) => !open && onClose()}
         title="Plan removed"
+        manageHistory={false}
+        returnFocusTo={returnFocusTo}
         footer={
           <button type="button" className="btn btn-secondary w-full" onClick={onClose}>
             Close
@@ -132,6 +136,8 @@ export function ActivityDetail({ activityId, onClose, onEdit }: ActivityDetailPr
         onOpenChange={(open) => !open && onClose()}
         wide
         title={activity.name}
+        manageHistory={false}
+        returnFocusTo={returnFocusTo}
         description={
           activitySpansMultipleDays(activity)
             ? dateRangeLabel(activity.date, activityEndDate(activity))
@@ -204,8 +210,15 @@ export function ActivityDetail({ activityId, onClose, onEdit }: ActivityDetailPr
               <button
                 type="button"
                 onClick={() => {
-                  onClose()
-                  navigate(`/trips/${trip.id}`)
+                  const tripPath = `/trips/${trip.id}`
+                  if (location.pathname === tripPath) {
+                    onClose()
+                  } else {
+                    onClose()
+                    // Replaces the sheet's history entry so Back returns to the
+                    // page the sheet was opened from, not a stale overlay entry.
+                    navigate(tripPath, { replace: true })
+                  }
                 }}
                 className="trip-color-text chip max-w-full"
                 style={{ ...cssVars({ '--trip-color': trip.color }), backgroundColor: hexAlpha(trip.color, 0.14) }}

@@ -330,7 +330,7 @@ export function TodayPage() {
               <button
                 type="button"
                 onClick={() => void sortDay()}
-                className="btn-icon-sm"
+                className="btn-icon-sm h-10 w-10"
                 title="Sort by start time"
                 aria-label="Sort plans by start time"
               >

@@ -1,6 +1,7 @@
 import { CalendarDays, Luggage, Plus, Settings2, Sun } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useActivityViews } from '@/context/ActivityViews'
+import { useKeyboardViewport } from '@/context/KeyboardViewportContext'
 import { cn } from '@/lib/utils'
 
 const items = [
@@ -17,24 +18,31 @@ function NavItem({ to, label, icon: Icon }: (typeof items)[number]) {
   return (
     <Link
       to={to}
+      aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl transition-colors',
+        'flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl transition-colors active:opacity-70',
         active ? 'text-coral' : 'text-muted hover:text-fg',
       )}
     >
       <Icon className={cn('h-[21px] w-[21px]')} strokeWidth={active ? 2.4 : 2} />
-      <span className="text-[9px] font-extrabold uppercase tracking-[0.08em]">{label}</span>
+      <span className="text-[10px] font-extrabold uppercase tracking-[0.08em]">{label}</span>
     </Link>
   )
 }
 
 export function BottomNav() {
   const { openCreate } = useActivityViews()
+  const { keyboardOpen } = useKeyboardViewport()
 
   return (
     <nav
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.65rem)] z-40 lg:hidden"
       aria-label="Main navigation"
+      aria-hidden={keyboardOpen || undefined}
+      inert={keyboardOpen}
+      className={cn(
+        'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.65rem)] z-40 transition-[transform,opacity] duration-200 ease-out lg:hidden',
+        keyboardOpen && 'pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0',
+      )}
     >
       <div className="relative flex h-[68px] items-center gap-0.5 rounded-[27px] border border-fg/10 bg-surface/95 px-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <NavItem {...items[0]} />

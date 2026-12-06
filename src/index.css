@@ -28,8 +28,16 @@
     --color-hero-fade: rgba(23, 21, 31, 0.72);
     --scrollbar-thumb: color-mix(in srgb, var(--color-fg) 40%, transparent);
     --scrollbar-track: transparent;
+    --app-page-top: calc(env(safe-area-inset-top) + 1.25rem);
+    --app-page-bottom: calc(env(safe-area-inset-bottom) + 7.75rem);
+    --app-toast-bottom: calc(env(safe-area-inset-bottom) + 6.25rem);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+  }
+
+  html[data-keyboard="open"] {
+    --app-page-bottom: calc(var(--keyboard-inset) + env(safe-area-inset-bottom) + 1rem);
+    --app-toast-bottom: calc(var(--keyboard-inset) + env(safe-area-inset-bottom) + 1rem);
   }
 
   html[data-theme="light"] {
@@ -72,6 +80,21 @@
   textarea,
   select {
     font: inherit;
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="button"],
+  nav {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  select,
+  textarea {
+    scroll-margin-block: 6rem;
   }
 
   button {
@@ -166,7 +189,7 @@
   }
 
   .btn-icon-sm {
-    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-all duration-200 hover:bg-fg/[0.08] hover:text-fg active:scale-95;
+    @apply grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition-all duration-200 hover:bg-fg/[0.08] hover:text-fg active:scale-95;
   }
 
   .field {
@@ -174,7 +197,7 @@
   }
 
   .field-label {
-    @apply mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted;
+    @apply mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-muted;
   }
 
   .surface {
@@ -182,7 +205,21 @@
   }
 
   .eyebrow {
-    @apply text-[10px] font-extrabold uppercase tracking-[0.22em] text-muted;
+    @apply text-[11px] font-extrabold uppercase tracking-[0.22em] text-muted;
+  }
+
+  .tap-target {
+    @apply relative;
+  }
+
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 
   .chip {
@@ -381,4 +418,27 @@ input[type="date"]:focus,
 input[type="time"]:focus {
   outline: 2px solid color-mix(in srgb, var(--color-coral) 90%, transparent);
   outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  html[data-keyboard="open"] .sheet-panel[data-full="true"] {
+    height: var(--app-vv-height);
+    max-height: var(--app-vv-height);
+  }
+
+  html[data-keyboard="open"] .sheet-panel[data-full="false"] {
+    bottom: var(--keyboard-inset);
+    max-height: var(--app-vv-height);
+  }
+}
+
+/* iOS Safari zooms the whole page when a focused form control is smaller than
+   16px. Keep the controls at 16px on touch-sized screens instead of disabling
+   pinch zoom with maximum-scale. */
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

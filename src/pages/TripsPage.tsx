@@ -135,7 +135,7 @@ export function TripsPage() {
           <button
             type="button"
             onClick={() => setNewTripOpen(true)}
-            className="btn btn-primary h-10 px-4 text-xs"
+            className="btn btn-primary h-11 px-4 text-xs"
           >
             <Plus className="h-4 w-4" strokeWidth={2.8} />
             New trip
@@ -298,7 +298,7 @@ export function TripsPage() {
       {newTripOpen ? (
         <TripForm
           onClose={() => setNewTripOpen(false)}
-          onSaved={(trip) => navigate(`/trips/${trip.id}`)}
+          onSaved={(trip) => navigate(`/trips/${trip.id}`, { replace: true })}
         />
       ) : null}
     </Page>

@@ -68,7 +68,7 @@ export function AttachmentTile({ attachment, onRemove, onOpen, className }: Atta
             event.stopPropagation()
             onRemove()
           }}
-          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-white shadow-lg backdrop-blur transition hover:bg-black"
+          className="tap-target absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white shadow-lg backdrop-blur transition hover:bg-black"
           aria-label={`Remove ${attachment.name}`}
         >
           <X className="h-3.5 w-3.5" />

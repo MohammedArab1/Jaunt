@@ -4,6 +4,7 @@ import type { PackingCategory, PackingItem } from '@/types'
 import { PACKING_CATEGORIES } from '@/lib/packing'
 import { deletePackingItem, updatePackingItem } from '@/lib/repo'
 import { cn, getErrorMessage, isImeComposing } from '@/lib/utils'
+import { focusField } from '@/lib/forms'
 import { useToast } from '@/context/ToastContext'
 import { Sheet } from '@/components/ui/Sheet'
 import { Field } from '@/components/ui/Field'
@@ -27,6 +28,7 @@ export function PackingItemSheet({ item, onClose }: PackingItemSheetProps) {
     const trimmed = name.trim()
     if (!trimmed) {
       setError('Give this item a name.')
+      focusField('packing-item-name')
       return
     }
 
@@ -141,7 +143,7 @@ export function PackingItemSheet({ item, onClose }: PackingItemSheetProps) {
               type="button"
               onClick={() => setQuantity((value) => Math.max(1, value - 1))}
               disabled={quantity <= 1}
-              className="btn-icon-sm h-8 w-8 border border-fg/10 bg-fg/[0.04]"
+              className="btn-icon-sm tap-target h-9 w-9 border border-fg/10 bg-fg/[0.04]"
               aria-label="Decrease quantity"
             >
               <Minus className="h-3.5 w-3.5" />
@@ -153,7 +155,7 @@ export function PackingItemSheet({ item, onClose }: PackingItemSheetProps) {
               type="button"
               onClick={() => setQuantity((value) => Math.min(99, value + 1))}
               disabled={quantity >= 99}
-              className="btn-icon-sm h-8 w-8 border border-fg/10 bg-fg/[0.04]"
+              className="btn-icon-sm tap-target h-9 w-9 border border-fg/10 bg-fg/[0.04]"
               aria-label="Increase quantity"
             >
               <Plus className="h-3.5 w-3.5" />

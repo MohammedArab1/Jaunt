@@ -34,7 +34,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (message: string, tone: ToastTone = 'default', duration = 3600) => {
       counter.current += 1
       const id = counter.current
-      setToasts((current) => [...current.slice(-2), { id, message, tone }])
+      setToasts((current) => {
+        const deduped = current.filter((item) => item.message !== message || item.tone !== tone)
+        return [...deduped.slice(-1), { id, message, tone }]
+      })
       window.setTimeout(() => dismiss(id), duration)
     },
     [dismiss],
@@ -47,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6.25rem)] z-[90] flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:left-auto lg:right-6 lg:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-[var(--app-toast-bottom)] z-[90] flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:left-auto lg:right-6 lg:items-end"
       >
         {toasts.map((item) => (
           <div
@@ -68,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(item.id)}
-              className="rounded-full p-1 text-current/60 transition hover:bg-black/10 hover:text-current"
+              className="tap-target grid h-10 w-10 shrink-0 place-items-center rounded-full p-1 text-current/60 transition hover:bg-black/10 hover:text-current"
               aria-label="Dismiss"
             >
               <X className="h-3.5 w-3.5" />

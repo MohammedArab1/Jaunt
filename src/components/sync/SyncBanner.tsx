@@ -34,7 +34,7 @@ export function SyncBanner() {
           <button
             type="button"
             onClick={() => void syncNow()}
-            className="shrink-0 rounded-full border border-fg/10 bg-fg/[0.05] px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.08em] text-fg transition hover:bg-fg/[0.1]"
+            className="shrink-0 rounded-full border border-fg/10 bg-fg/[0.05] px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.08em] text-fg transition hover:bg-fg/[0.1]"
           >
             Retry
           </button>

@@ -369,12 +369,12 @@ export function TripDetailPage() {
         <button
           type="button"
           onClick={() => navigate('/trips')}
-          className="inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-xs font-extrabold text-muted transition hover:text-fg"
+          className="inline-flex items-center gap-1.5 rounded-full py-2.5 -my-1.5 pr-2 text-xs font-extrabold text-muted transition hover:text-fg"
         >
           <ArrowLeft className="h-4 w-4" />
           All trips
         </button>
-        <Link to="/search" aria-label="Search everything" className="btn-icon-sm h-9 w-9">
+        <Link to="/search" aria-label="Search everything" className="btn-icon-sm tap-target h-9 w-9">
           <Search className="h-4 w-4" />
         </Link>
       </div>
@@ -510,7 +510,7 @@ export function TripDetailPage() {
           <button
             type="button"
             onClick={() => openCreate({ date: addDate, tripId: trip.id })}
-            className="btn btn-primary mt-5 h-10 px-4 text-xs"
+            className="btn btn-primary mt-5 h-11 px-4 text-xs"
           >
             <Plus className="h-4 w-4" strokeWidth={2.8} />
             Add a plan
@@ -618,7 +618,7 @@ export function TripDetailPage() {
                         <button
                           type="button"
                           onClick={() => void sortDay(date)}
-                          className="btn-icon-sm h-8 w-8"
+                          className="btn-icon-sm h-10 w-10"
                           aria-label={`Sort ${formatDay(date, 'MMMM d')} by start time`}
                           title="Sort by start time"
                         >
@@ -628,7 +628,7 @@ export function TripDetailPage() {
                       <button
                         type="button"
                         onClick={() => openCreate({ date, tripId: trip.id })}
-                        className="btn-icon-sm h-8 w-8"
+                        className="btn-icon-sm h-10 w-10"
                         aria-label={`Add a plan on ${formatDay(date, 'MMMM d')}`}
                       >
                         <Plus className="h-4 w-4" />
@@ -691,7 +691,7 @@ export function TripDetailPage() {
           onClose={() => setMembersOpen(false)}
           onLeft={() => {
             void syncNow()
-            navigate('/trips')
+            navigate('/trips', { replace: true })
           }}
         />
       ) : null}

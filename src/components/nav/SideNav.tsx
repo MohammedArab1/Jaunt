@@ -71,6 +71,7 @@ export function SideNav() {
             <Link
               key={to}
               to={to}
+              aria-current={active ? 'page' : undefined}
               className={cn(
                 'relative flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-extrabold transition-colors',
                 active ? 'bg-fg/[0.07] text-fg' : 'text-muted hover:bg-fg/[0.04] hover:text-fg',

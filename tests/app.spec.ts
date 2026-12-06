@@ -75,6 +75,44 @@ async function createTrip(page: Page, name: string, start: string, end: string) 
   await expect(page.getByRole('heading', { name })).toBeVisible()
 }
 
+async function expectTouchControlFonts(page: Page) {
+  const controls = await page.evaluate(() =>
+    [...document.querySelectorAll('input, select, textarea')]
+      .filter((element) => {
+        const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden'
+      })
+      .map((element) => ({
+        id: element.id,
+        type: element.getAttribute('type') ?? element.tagName.toLowerCase(),
+        font: Number.parseFloat(getComputedStyle(element).fontSize),
+      })),
+  )
+  expect(controls.length).toBeGreaterThan(0)
+  for (const control of controls) {
+    expect(control.font, `${control.id || control.type} should not zoom on focus`).toBeGreaterThanOrEqual(16)
+  }
+}
+
+async function simulateKeyboardOpen(page: Page) {
+  await page.setViewportSize({ width: 390, height: 500 })
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 844 })
+    window.visualViewport?.dispatchEvent(new Event('resize'))
+  })
+  await page.waitForTimeout(400)
+}
+
+async function simulateKeyboardClosed(page: Page) {
+  await page.evaluate(() => {
+    delete (window as unknown as { innerHeight?: number }).innerHeight
+    window.visualViewport?.dispatchEvent(new Event('resize'))
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(400)
+}
+
 test('plan a day, reorder it, cross things off, and reload offline', async ({ page, context }) => {
   await onboard(page)
   await addLoosePlan(page, 'Late plan', '18:00')
@@ -229,6 +267,121 @@ test('re-enters a half-entered time from anywhere in the field', async ({ page }
   await page.getByRole('button', { name: 'Add plan', exact: true }).click()
   await expect(page.getByRole('button', { name: 'View Clickable time' })).toBeVisible()
   await expect(page.getByText('9:30 AM').first()).toBeVisible()
+})
+
+test('keeps mobile form controls at 16px to prevent focus zoom', async ({ page }) => {
+  await onboard(page, 'Fonts')
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  await page.waitForTimeout(300)
+  await expectTouchControlFonts(page)
+  await page.getByRole('button', { name: 'Time', exact: true }).click()
+  await expectTouchControlFonts(page)
+  await page.keyboard.press('Escape')
+
+  await page.goto('/trips')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.waitForTimeout(300)
+  await expectTouchControlFonts(page)
+  await page.keyboard.press('Escape')
+
+  await page.goto('/welcome')
+  await page.waitForTimeout(300)
+  await expectTouchControlFonts(page)
+})
+
+test('does not open the mobile keyboard on the search page until asked', async ({ page }) => {
+  await onboard(page, 'Search')
+  await page.getByLabel('Search everything').click()
+  const search = page.getByRole('searchbox')
+  await expect(search).toBeVisible()
+  await expect(search).not.toBeFocused()
+  await search.click()
+  await expect(search).toBeFocused()
+})
+
+test('keeps the tab bar and sheet actions out of the keyboard space', async ({ page }) => {
+  await onboard(page, 'Keyboard')
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.getByLabel('What is it?').focus()
+
+  const nav = page.locator('nav.fixed')
+  await simulateKeyboardOpen(page)
+
+  await expect(nav).toHaveClass(/opacity-0/)
+  await expect(nav).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add plan', exact: true })).toHaveCount(0)
+
+  const height = await dialog.evaluate((element) => element.getBoundingClientRect().height)
+  expect(height).toBeLessThanOrEqual(500)
+
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await simulateKeyboardClosed(page)
+  await expect(page.getByRole('button', { name: 'Add plan', exact: true })).toBeVisible()
+  await expect(nav).not.toHaveClass(/opacity-0/)
+  await page.keyboard.press('Escape')
+})
+
+test('returns focus to the control that opened a sheet', async ({ page }) => {
+  await onboard(page, 'Focus')
+  const add = page.getByLabel('Add a plan', { exact: true })
+  await add.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(add).toBeFocused()
+})
+
+test('closes a sheet with Back instead of leaving the page', async ({ page }) => {
+  await onboard(page, 'Back')
+  await page.goto('/calendar')
+  await page.waitForTimeout(300)
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.waitForTimeout(100)
+
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(new URL(page.url()).pathname).toBe('/calendar')
+  await expect(page.getByLabel('Add a plan', { exact: true })).toBeFocused()
+})
+
+test('keeps one history entry while moving from a plan to edit', async ({ page }) => {
+  await onboard(page, 'History')
+  await addLoosePlan(page, 'History plan')
+  await page.getByRole('button', { name: 'View History plan' }).click()
+  await page.waitForTimeout(200)
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.waitForTimeout(100)
+
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(new URL(page.url()).pathname).toBe('/')
+  await expect(page.getByRole('button', { name: 'View History plan' })).toBeFocused()
+})
+
+test('restores page scroll after going back', async ({ page }) => {
+  await onboard(page, 'Scroll')
+  await page.goto('/settings')
+  await page.waitForTimeout(300)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.waitForTimeout(250)
+  const before = await page.evaluate(() => window.scrollY)
+  expect(before).toBeGreaterThan(500)
+
+  await page.getByRole('link', { name: 'Calendar' }).click()
+  await expect(page).toHaveURL(/\/calendar$/)
+  await page.goBack()
+  await page.waitForTimeout(800)
+
+  const after = await page.evaluate(() => window.scrollY)
+  expect(Math.abs(after - before)).toBeLessThan(10)
+  expect(new URL(page.url()).pathname).toBe('/settings')
 })
 
 test('drags a plan to another day', async ({ page }) => {

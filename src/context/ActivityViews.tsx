@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Activity, ActivityDefaults } from '@/types'
 import { ActivityDetail } from '@/components/plan/ActivityDetail'
 import { ActivityEditor } from '@/components/plan/ActivityEditor'
+import { useOverlayBack } from '@/hooks/useOverlayBack'
+import { clearFocusOrigin, getFocusOrigin } from '@/lib/focusOrigin'
 
 interface EditorState {
   activity?: Activity
@@ -19,21 +21,55 @@ const ActivityViewsContext = createContext<ActivityViewsValue | null>(null)
 export function ActivityViewsProvider({ children }: { children: ReactNode }) {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [editor, setEditor] = useState<EditorState | null>(null)
+  const focusOriginRef = useRef<HTMLElement | null>(null)
 
-  const openDetail = useCallback((activityId: string) => {
+  const rememberOrigin = useCallback(() => {
+    if (!focusOriginRef.current) focusOriginRef.current = getFocusOrigin()
+  }, [])
+
+  const forgetOrigin = useCallback(() => {
+    focusOriginRef.current = null
+    clearFocusOrigin()
+  }, [])
+
+  const openDetail = useCallback(
+    (activityId: string) => {
+      rememberOrigin()
+      setEditor(null)
+      setDetailId(activityId)
+    },
+    [rememberOrigin],
+  )
+
+  const openCreate = useCallback(
+    (defaults?: ActivityDefaults) => {
+      rememberOrigin()
+      setDetailId(null)
+      setEditor({ defaults })
+    },
+    [rememberOrigin],
+  )
+
+  const openEdit = useCallback(
+    (activity: Activity) => {
+      rememberOrigin()
+      setDetailId(null)
+      setEditor({ activity })
+    },
+    [rememberOrigin],
+  )
+
+  const overlayOpen = Boolean(detailId || editor)
+
+  useOverlayBack(overlayOpen, () => {
+    const origin = focusOriginRef.current
+    setDetailId(null)
     setEditor(null)
-    setDetailId(activityId)
-  }, [])
-
-  const openCreate = useCallback((defaults?: ActivityDefaults) => {
-    setDetailId(null)
-    setEditor({ defaults })
-  }, [])
-
-  const openEdit = useCallback((activity: Activity) => {
-    setDetailId(null)
-    setEditor({ activity })
-  }, [])
+    forgetOrigin()
+    if (origin?.isConnected) {
+      window.requestAnimationFrame(() => origin.focus({ preventScroll: true }))
+    }
+  })
 
   const value = useMemo<ActivityViewsValue>(
     () => ({ openDetail, openCreate, openEdit }),
@@ -47,7 +83,11 @@ export function ActivityViewsProvider({ children }: { children: ReactNode }) {
       {detailId ? (
         <ActivityDetail
           activityId={detailId}
-          onClose={() => setDetailId(null)}
+          returnFocusTo={focusOriginRef.current}
+          onClose={() => {
+            setDetailId(null)
+            forgetOrigin()
+          }}
           onEdit={(activity) => {
             setDetailId(null)
             setEditor({ activity })
@@ -60,7 +100,11 @@ export function ActivityViewsProvider({ children }: { children: ReactNode }) {
           key={editor.activity?.id ?? 'new-plan'}
           activity={editor.activity}
           defaults={editor.defaults}
-          onClose={() => setEditor(null)}
+          returnFocusTo={focusOriginRef.current}
+          onClose={() => {
+            setEditor(null)
+            forgetOrigin()
+          }}
         />
       ) : null}
     </ActivityViewsContext.Provider>

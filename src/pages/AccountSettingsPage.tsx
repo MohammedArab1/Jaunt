@@ -212,7 +212,7 @@ export function AccountSettingsPage() {
           <button
             type="button"
             onClick={() => setEditOpen(true)}
-            className="btn-icon h-9 w-9"
+            className="btn-icon"
             aria-label="Edit account profile"
           >
             <Pencil className="h-4 w-4" />
@@ -432,7 +432,7 @@ export function AccountSettingsPage() {
                     type="button"
                     onClick={() => setImportTarget(profile)}
                     disabled={stats.trips === 0 && stats.plans === 0}
-                    className="btn btn-secondary h-8 px-3 text-[10px]"
+                    className="btn btn-secondary tap-target h-8 px-3 text-[10px]"
                   >
                     <ImportIcon className="h-3 w-3" />
                     Import
@@ -488,7 +488,7 @@ export function AccountSettingsPage() {
             href={FEEDBACK_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="transition hover:text-fg"
+            className="inline-flex min-h-8 items-center px-1 transition hover:text-fg"
           >
             Feedback
           </a>
@@ -496,7 +496,7 @@ export function AccountSettingsPage() {
             href={REPOSITORY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="transition hover:text-fg"
+            className="inline-flex min-h-8 items-center px-1 transition hover:text-fg"
           >
             Open source
           </a>

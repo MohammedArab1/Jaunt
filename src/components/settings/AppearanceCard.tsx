@@ -38,7 +38,7 @@ export function AppearanceCard() {
                 onClick={() => setMode(option.value)}
                 aria-pressed={active}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.06em] transition',
+                  'tap-target flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.06em] transition',
                   active
                     ? 'bg-coral text-ink shadow-sm'
                     : 'text-muted hover:bg-fg/[0.05] hover:text-fg',
@@ -62,7 +62,7 @@ export function AppearanceCard() {
                 onClick={() => setAccent(option.value)}
                 aria-label={`Use ${option.label} accent`}
                 aria-pressed={active}
-                className="relative grid h-9 w-9 place-items-center rounded-full transition-transform hover:scale-110 active:scale-95"
+                className="tap-target relative grid h-10 w-10 place-items-center rounded-full transition-transform hover:scale-110 active:scale-95"
                 style={{
                   backgroundColor: option.color,
                   boxShadow: active

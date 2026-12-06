@@ -39,7 +39,7 @@ export function InstallCard() {
                         if (accepted) toast('Jaunt is on your home screen.', 'success')
                       })
                     }}
-                    className="btn btn-secondary mt-3 h-9 px-4 text-xs"
+                    className="btn btn-secondary tap-target mt-3 h-9 px-4 text-xs"
                   >
                     <Smartphone className="h-3.5 w-3.5" />
                     Install app

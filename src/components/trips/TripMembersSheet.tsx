@@ -159,11 +159,14 @@ export function TripMembersSheet({ trip, onClose, onLeft }: TripMembersSheetProp
 
         {isOwner ? (
           <div className="rounded-2xl border border-fg/[0.08] bg-fg/[0.025] p-4">
-            <p className="field-label">Invite someone</p>
+            <label className="field-label" htmlFor="trip-invite-email">
+              Invite someone
+            </label>
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
                 <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
+                  id="trip-invite-email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   onKeyDown={(event) => {
@@ -204,7 +207,7 @@ export function TripMembersSheet({ trip, onClose, onLeft }: TripMembersSheetProp
             <button
               type="button"
               onClick={() => void load()}
-              className="btn-icon-sm h-7 w-7"
+              className="btn-icon-sm tap-target h-8 w-8"
               aria-label="Refresh travelers"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />

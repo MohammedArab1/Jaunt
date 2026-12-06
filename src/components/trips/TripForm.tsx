@@ -5,6 +5,7 @@ import type { Trip, TripDestination } from '@/types'
 import { dateKey, dateRangeLabel, formatDay, todayKey } from '@/lib/dates'
 import { TRIP_COLORS, TRIP_EMOJIS } from '@/lib/palette'
 import { createTrip, updateTrip } from '@/lib/repo'
+import { focusField } from '@/lib/forms'
 import { tripDestinations } from '@/lib/tripDestinations'
 import { cn, getErrorMessage, hexAlpha } from '@/lib/utils'
 import { useProfile } from '@/context/ProfileContext'
@@ -44,23 +45,27 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
 
   const save = async () => {
     setError(null)
+    const fail = (message: string, fieldId?: string) => {
+      setError(message)
+      if (fieldId) focusField(fieldId)
+    }
     if (!name.trim()) {
-      setError('Give this trip a name.')
+      fail('Give this trip a name.', 'trip-name')
       return
     }
     if (!startDate || !endDate) {
-      setError('Pick a start and end date.')
+      fail('Pick a start and end date.', !startDate ? 'trip-start' : 'trip-end')
       return
     }
     if (endDate < startDate) {
-      setError('The end date needs to come after the start date.')
+      fail('The end date needs to come after the start date.', 'trip-end')
       return
     }
     if (!profile) return
 
     const destination = destinations.map((city) => city.name).join(' · ')
     if (destination.length > 300) {
-      setError('Keep the destination under 300 characters.')
+      fail('Keep the destination under 300 characters.', 'trip-destination')
       return
     }
 
@@ -193,7 +198,7 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
                 onClick={() => setColor(option)}
                 aria-label={`Use color ${option}`}
                 aria-pressed={color === option}
-                className="aspect-square w-full rounded-full transition-transform hover:scale-110 active:scale-95"
+                className="tap-target aspect-square w-full rounded-full transition-transform hover:scale-110 active:scale-95"
                 style={{
                   backgroundColor: option,
                   boxShadow: color === option ? `0 0 0 3px var(--color-page), 0 0 0 5px ${option}` : undefined,
@@ -213,7 +218,7 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
                 onClick={() => setEmoji(option)}
                 aria-pressed={emoji === option}
                 className={cn(
-                  'grid aspect-square place-items-center rounded-xl border text-lg transition',
+                  'tap-target grid aspect-square place-items-center rounded-xl border text-lg transition',
                   emoji === option
                     ? 'border-fg/25 bg-fg/[0.12]'
                     : 'border-transparent bg-fg/[0.03] hover:bg-fg/[0.07]',

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { PROFILE_COLORS } from '@/lib/palette'
+import { focusField } from '@/lib/forms'
 import { getErrorMessage } from '@/lib/utils'
 import { Avatar } from '@/components/ui/Avatar'
 
@@ -28,6 +29,7 @@ export function ProfileForm({
     event.preventDefault()
     if (!name.trim()) {
       setError('Add a name to get started.')
+      focusField('profile-name')
       return
     }
     setBusy(true)

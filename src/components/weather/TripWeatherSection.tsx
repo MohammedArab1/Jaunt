@@ -49,7 +49,7 @@ export function TripWeatherSection({
           <button
             type="button"
             onClick={refresh}
-            className="btn-icon-sm h-8 w-8"
+            className="btn-icon-sm h-10 w-10"
             aria-label="Refresh weather"
             title={cooldownActive ? 'Try again in a minute' : 'Refresh weather'}
             disabled={loading || cooldownActive}

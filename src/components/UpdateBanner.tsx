@@ -18,14 +18,14 @@ export function UpdateBanner() {
       <button
         type="button"
         onClick={() => void updateServiceWorker(true)}
-        className="rounded-full bg-coral px-3.5 py-2 text-xs font-extrabold text-ink"
+        className="rounded-full bg-coral px-4 py-2.5 text-xs font-extrabold text-ink"
       >
         Refresh
       </button>
       <button
         type="button"
         onClick={() => setNeedRefresh(false)}
-        className="rounded-full p-1.5 text-muted hover:text-fg"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
         aria-label="Dismiss update"
       >
         <X className="h-4 w-4" />

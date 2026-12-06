@@ -144,17 +144,13 @@ export function TripShareSheet({ trip, onClose }: TripShareSheetProps) {
               </div>
 
               <div className="mt-3 flex gap-2">
-                <input
-                  readOnly
-                  value={url}
-                  aria-label="Public share link"
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="field h-10 min-w-0 flex-1 text-[11px]"
-                />
+                <div className="flex h-11 min-w-0 flex-1 items-center rounded-2xl border border-fg/10 bg-fg/[0.045] px-3.5">
+                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted">{url}</span>
+                </div>
                 <button
                   type="button"
                   onClick={() => void copyLink()}
-                  className="btn btn-primary h-10 shrink-0 px-3 text-[10px]"
+                  className="btn btn-primary h-11 shrink-0 px-3.5 text-xs"
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? 'Copied' : 'Copy'}

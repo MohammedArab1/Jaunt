@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Download, X } from 'lucide-react'
 import type { Attachment } from '@/types'
 import { ensureAttachmentBlob } from '@/lib/sync'
 import { formatBytes } from '@/lib/utils'
+import { useOverlayBack } from '@/hooks/useOverlayBack'
+import { clearFocusOrigin, getFocusOrigin } from '@/lib/focusOrigin'
 import { PdfPreview } from './PdfPreview'
 
 interface AttachmentViewerProps {
@@ -15,6 +17,9 @@ export function AttachmentViewer({ attachment, onClose }: AttachmentViewerProps)
   const [url, setUrl] = useState<string | null>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [failed, setFailed] = useState(false)
+  const openerRef = useRef<HTMLElement | null>(null)
+
+  useOverlayBack(Boolean(attachment), onClose)
 
   useEffect(() => {
     if (!attachment) {
@@ -57,7 +62,24 @@ export function AttachmentViewer({ attachment, onClose }: AttachmentViewerProps)
     <Dialog.Root open={Boolean(attachment)} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="animate-fade-in fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm" />
-        <Dialog.Content className="dark-scope fixed inset-0 z-[61] flex flex-col outline-none">
+        <Dialog.Content
+          className="dark-scope fixed inset-0 z-[61] flex flex-col outline-none"
+          onOpenAutoFocus={() => {
+            const origin = getFocusOrigin()
+            if (origin) openerRef.current = origin
+          }}
+          onCloseAutoFocus={(event) => {
+            const opener = openerRef.current
+            openerRef.current = null
+            if (!opener?.isConnected) {
+              clearFocusOrigin()
+              return
+            }
+            event.preventDefault()
+            opener.focus({ preventScroll: true })
+            clearFocusOrigin()
+          }}
+        >
           <Dialog.Title className="sr-only">{attachment?.name ?? 'Attachment'}</Dialog.Title>
           <div className="flex items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.9rem)] sm:px-6">
             <div className="min-w-0 flex-1">

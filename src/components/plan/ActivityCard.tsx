@@ -240,7 +240,7 @@ export function ActivityCard({
             aria-label={completed ? `Mark ${activity.name} as not done` : `Mark ${activity.name} as done`}
             aria-pressed={completed}
             className={cn(
-              'grid h-9 w-9 place-items-center rounded-full border-2 transition-all duration-200 active:scale-90',
+              'grid h-10 w-10 place-items-center rounded-full border-2 transition-all duration-200 active:scale-90',
               completed
                 ? 'border-mint bg-mint text-ink'
                 : 'border-fg/15 text-transparent hover:border-mint/70 hover:text-mint/70',

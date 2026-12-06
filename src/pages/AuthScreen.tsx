@@ -16,6 +16,7 @@ import { api, isNetworkError } from '@/lib/api'
 import { oauthStartUrl } from '@/lib/oauth'
 import { FEEDBACK_URL, REPOSITORY_URL } from '@/lib/links'
 import { getErrorMessage } from '@/lib/utils'
+import { focusField } from '@/lib/forms'
 import type { AuthProvider } from '@/types'
 import { Wordmark } from '@/components/ui/Logo'
 import { GoogleMark } from '@/components/ui/GoogleMark'
@@ -103,14 +104,17 @@ export function AuthScreen() {
 
     if (!email.trim()) {
       setError('Enter your email address.')
+      focusField('auth-email')
       return
     }
     if (!password) {
       setError('Enter your password.')
+      focusField('auth-password')
       return
     }
     if (isRegister && password.length < 8) {
       setError('Password must be at least 8 characters.')
+      focusField('auth-password')
       return
     }
 
@@ -198,7 +202,7 @@ export function AuthScreen() {
                 <button
                   type="button"
                   onClick={() => navigate('/')}
-                  className="mb-5 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-xs font-extrabold text-muted transition hover:text-fg"
+                  className="mb-5 inline-flex items-center gap-1.5 rounded-full py-2.5 -my-2.5 pr-2 text-xs font-extrabold text-muted transition hover:text-fg"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   Back to your offline plans
@@ -287,7 +291,7 @@ export function AuthScreen() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((current) => !current)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted transition hover:text-fg"
+                      className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:text-fg"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -311,7 +315,7 @@ export function AuthScreen() {
                 <button
                   type="button"
                   onClick={() => switchMode(isRegister ? 'login' : 'register')}
-                  className="font-extrabold text-coral transition hover:opacity-80"
+                  className="rounded-full px-1 py-1.5 font-extrabold text-coral transition hover:opacity-80"
                 >
                   {isRegister ? 'Sign in' : 'create an account'}
                 </button>
@@ -333,14 +337,14 @@ export function AuthScreen() {
                 No account needed. Your plans stay in this browser.
               </p>
               <div className="mt-4 flex items-center justify-center gap-4 text-[10px] font-semibold text-muted/60">
-                <Link to="/privacy" className="transition hover:text-fg">
+                <Link to="/privacy" className="inline-flex min-h-8 items-center px-1 transition hover:text-fg">
                   Privacy
                 </Link>
                 <a
                   href={FEEDBACK_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="transition hover:text-fg"
+                  className="inline-flex min-h-8 items-center px-1 transition hover:text-fg"
                 >
                   Feedback
                 </a>
@@ -348,7 +352,7 @@ export function AuthScreen() {
                   href={REPOSITORY_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="transition hover:text-fg"
+                  className="inline-flex min-h-8 items-center px-1 transition hover:text-fg"
                 >
                   Open source
                 </a>

@@ -30,7 +30,7 @@ export function PageHeader({
         <button
           type="button"
           onClick={onBack}
-          className="mb-5 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-xs font-extrabold text-muted transition hover:text-fg"
+          className="mb-5 inline-flex items-center gap-1.5 rounded-full py-2.5 -my-1.5 pr-2 text-xs font-extrabold text-muted transition hover:text-fg"
         >
           <ArrowLeft className="h-4 w-4" />
           {backLabel}
@@ -51,7 +51,7 @@ export function PageHeader({
             <Link
               to="/search"
               aria-label="Search everything"
-              className="btn-icon h-10 w-10"
+              className="btn-icon"
             >
               <Search className="h-4 w-4" />
             </Link>

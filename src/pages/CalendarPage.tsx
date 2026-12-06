@@ -158,7 +158,7 @@ export function CalendarPage() {
           <button
             type="button"
             onClick={() => openCreate({ date: selected })}
-            className="btn btn-primary h-10 px-4 text-xs"
+            className="btn btn-primary h-11 px-4 text-xs"
           >
             <Plus className="h-4 w-4" strokeWidth={2.8} />
             Add
@@ -171,7 +171,7 @@ export function CalendarPage() {
           <button
             type="button"
             onClick={() => setCursor((current) => addMonths(current, -1))}
-            className="btn-icon-sm"
+            className="grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-fg/[0.06] hover:text-fg"
             aria-label="Previous month"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -199,7 +199,7 @@ export function CalendarPage() {
             <button
               type="button"
               onClick={() => setCursor((current) => addMonths(current, 1))}
-              className="btn-icon-sm"
+              className="grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-fg/[0.06] hover:text-fg"
               aria-label="Next month"
             >
               <ChevronRight className="h-4 w-4" />

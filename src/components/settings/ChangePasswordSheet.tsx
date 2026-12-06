@@ -3,6 +3,7 @@ import { Eye, EyeOff, KeyRound, Loader2, LockKeyhole, ShieldCheck } from 'lucide
 import { api, isNetworkError } from '@/lib/api'
 import { getErrorMessage } from '@/lib/utils'
 import { useToast } from '@/context/ToastContext'
+import { useFinePointer } from '@/hooks/useFinePointer'
 import { Sheet } from '@/components/ui/Sheet'
 import { Field } from '@/components/ui/Field'
 
@@ -51,7 +52,7 @@ function PasswordField({
         <button
           type="button"
           onClick={() => setShow((current) => !current)}
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted transition hover:text-fg"
+          className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:text-fg"
           aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
         >
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -63,6 +64,7 @@ function PasswordField({
 
 export function ChangePasswordSheet({ mode, onClose, onSaved }: ChangePasswordSheetProps) {
   const { toast } = useToast()
+  const finePointer = useFinePointer()
   const isSet = mode === 'set'
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -166,7 +168,7 @@ export function ChangePasswordSheet({ mode, onClose, onSaved }: ChangePasswordSh
             onChange={setCurrentPassword}
             autoComplete="current-password"
             placeholder="Your current password"
-            autoFocus
+            autoFocus={finePointer}
           />
         ) : null}
         <PasswordField
@@ -176,7 +178,7 @@ export function ChangePasswordSheet({ mode, onClose, onSaved }: ChangePasswordSh
           onChange={setNewPassword}
           autoComplete="new-password"
           placeholder="At least 8 characters"
-          autoFocus={isSet}
+          autoFocus={finePointer && isSet}
         />
         <PasswordField
           id="confirm-new-password"

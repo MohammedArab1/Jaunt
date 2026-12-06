@@ -31,6 +31,7 @@ import {
 } from '@/lib/dates'
 import { newId } from '@/lib/id'
 import { ATTACHMENT_ACCEPT, prepareAttachment } from '@/lib/images'
+import { focusField } from '@/lib/forms'
 import { createActivity, deleteAttachment, saveAttachment, updateActivity } from '@/lib/repo'
 import { tripDestinations } from '@/lib/tripDestinations'
 import { cn, cssVars, formatBytes, getErrorMessage, hexAlpha, normalizeUrl } from '@/lib/utils'
@@ -56,11 +57,12 @@ interface ActivityEditorProps {
   activity?: Activity
   defaults?: ActivityDefaults
   onClose: () => void
+  returnFocusTo?: HTMLElement | null
 }
 
 type TimingMode = 'time' | 'slot' | 'anytime'
 
-export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorProps) {
+export function ActivityEditor({ activity, defaults, onClose, returnFocusTo }: ActivityEditorProps) {
   const { profile } = useProfile()
   const profileId = profile?.id ?? ''
   const { toast } = useToast()
@@ -196,16 +198,21 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
   const save = async () => {
     setError(null)
 
+    const fail = (message: string, fieldId?: string) => {
+      setError(message)
+      if (fieldId) focusField(fieldId)
+    }
+
     if (!name.trim()) {
-      setError('Give this plan a name.')
+      fail('Give this plan a name.', 'activity-name')
       return
     }
     if (!date) {
-      setError('Pick a date for this plan.')
+      fail('Pick a date for this plan.', 'activity-date')
       return
     }
     if (endDate && endDate < date) {
-      setError('The end date needs to come after the start date.')
+      fail('The end date needs to come after the start date.', 'activity-end-date')
       return
     }
     if (timing === 'time') {
@@ -220,30 +227,31 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
       setEndIncomplete(endPartial)
 
       if (startPartial || endPartial) {
-        setError(
+        fail(
           startPartial && endPartial
             ? 'Both times are incomplete. Add the hour and minute, or clear them.'
             : `The ${startPartial ? 'start' : 'end'} time is incomplete. Add the hour and minute, or clear it.`,
+          startPartial ? 'activity-start' : 'activity-end',
         )
         return
       }
     }
     if (timing === 'time' && endTime && !startTime) {
-      setError('Add a start time before an end time.')
+      fail('Add a start time before an end time.', 'activity-start')
       return
     }
     if (timing === 'time' && startTime && endTime && endTime <= startTime && effectiveEndDate === date) {
-      setError('End time needs to be later than the start time.')
+      fail('End time needs to be later than the start time.', 'activity-end')
       return
     }
     if (tripDateError) {
-      setError(tripDateError)
+      fail(tripDateError, 'activity-date')
       return
     }
 
     const normalizedUrl = url.trim() ? normalizeUrl(url) : {}
     if (normalizedUrl.error) {
-      setError(normalizedUrl.error)
+      fail(normalizedUrl.error, 'activity-url')
       return
     }
 
@@ -310,6 +318,8 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
       wide
       title={activity ? 'Edit plan' : 'New plan'}
       description={activity ? 'Tweak the details and keep moving.' : 'A little detail goes a long way.'}
+      manageHistory={false}
+      returnFocusTo={returnFocusTo}
       footer={
         <>
           {error ? (
@@ -457,7 +467,7 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
               type="button"
               onClick={toggleMultiDay}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.1em] transition',
+                'tap-target inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.1em] transition',
                 endDate
                   ? 'border-violet/30 bg-violet/10 text-violet'
                   : 'border-fg/10 bg-fg/[0.04] text-muted hover:text-fg',
@@ -527,7 +537,7 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
                   setEndIncomplete(false)
                 }}
                 className={cn(
-                  'rounded-xl px-1 py-2 text-[9px] font-extrabold uppercase tracking-[0.05em] transition',
+                  'tap-target rounded-xl px-1 py-2 text-[9px] font-extrabold uppercase tracking-[0.05em] transition',
                   timing === option.value
                     ? 'bg-coral text-ink shadow-sm'
                     : 'text-muted hover:bg-fg/[0.05] hover:text-fg',
@@ -701,7 +711,7 @@ export function ActivityEditor({ activity, defaults, onClose }: ActivityEditorPr
                 <button
                   type="button"
                   onClick={() => removeStaged(file)}
-                  className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-white backdrop-blur transition hover:bg-black"
+                  className="tap-target absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-white backdrop-blur transition hover:bg-black"
                   aria-label={`Remove ${file.name}`}
                 >
                   <X className="h-3.5 w-3.5" />
