@@ -79,7 +79,7 @@ export function TripWeatherSection({
           </button>
         </div>
       ) : (
-        <div className={`grid gap-3 ${locations.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+        <div className={`grid grid-cols-1 gap-3 ${locations.length > 1 ? 'sm:grid-cols-2' : ''}`}>
           {locations.map((location) => (
             <WeatherCityCard
               key={location.destinationId ?? location.name}

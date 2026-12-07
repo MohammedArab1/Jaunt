@@ -381,7 +381,7 @@ export function TodayPage() {
             </Link>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {upcomingDays.map(({ date, items }) => {
               const first = items[0]
               const meta = activityMeta(first.type)
@@ -391,29 +391,29 @@ export function TodayPage() {
                   key={date}
                   to={`/calendar?date=${date}`}
                   className={cn(
-                    'group flex flex-col rounded-[22px] border border-fg/[0.08] bg-fg/[0.03] p-3.5 transition hover:bg-fg/[0.055]',
+                    'group flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-fg/[0.08] bg-fg/[0.03] p-3.5 transition hover:bg-fg/[0.055]',
                   )}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex min-w-0 items-center justify-between">
                     <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-muted">
                       {date === tomorrow ? 'Tomorrow' : formatDay(date, 'EEE')}
                     </p>
-                    <span className="text-[10px] font-extrabold text-muted/60">
+                    <span className="shrink-0 text-[10px] font-extrabold text-muted/60">
                       {pluralize(items.length, 'plan')}
                     </span>
                   </div>
                   <p className="mt-1 font-display text-2xl font-extrabold tracking-[-0.03em] text-fg">
                     {formatDay(date, 'MMM d')}
                   </p>
-                  <div className="mt-2.5 flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
+                  <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
                     <p className="min-w-0 truncate text-[11px] font-bold text-fg/80">
                       {first.startTime || first.timeSlot ? `${activityScheduleLabel(first)} · ` : ''}
                       {first.name}
                     </p>
                   </div>
                   {hidden > 0 ? (
-                    <p className="mt-1 pl-3 text-[10px] font-bold text-muted/60">+{hidden} more</p>
+                    <p className="mt-1 truncate pl-3 text-[10px] font-bold text-muted/60">+{hidden} more</p>
                   ) : null}
                 </Link>
               )

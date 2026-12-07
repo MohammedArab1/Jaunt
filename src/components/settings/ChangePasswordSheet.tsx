@@ -131,7 +131,7 @@ export function ChangePasswordSheet({ mode, onClose, onSaved }: ChangePasswordSh
           : 'Use a new password for future sign-ins.'
       }
       footer={
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <button
             type="submit"
             form="change-password-form"

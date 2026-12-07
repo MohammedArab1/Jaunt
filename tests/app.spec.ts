@@ -393,6 +393,28 @@ test('keeps one history entry while moving from a plan to edit', async ({ page }
   await expect(page.getByRole('button', { name: 'View History plan' })).toBeFocused()
 })
 
+test('keeps long upcoming plans inside the phone viewport', async ({ page }) => {
+  await onboard(page, 'Upcoming')
+  await page.getByLabel('Add a plan', { exact: true }).click()
+  await page.getByLabel('What is it?').fill(
+    'Early morning · Check into hotel (Isola KLCC, Trademark Collection by Wyndham)',
+  )
+  await page.locator('#activity-date').fill(localDayKey(1))
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await page.waitForTimeout(400)
+
+  await expect(page.getByText('Just around the corner')).toBeVisible()
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  const card = page.locator('a[href*="/calendar?date="]').last()
+  const box = await card.boundingBox()
+  expect(box).not.toBeNull()
+  if (box) expect(box.x + box.width).toBeLessThanOrEqual(390)
+})
+
 test('restores page scroll after going back', async ({ page }) => {
   await onboard(page, 'Scroll')
   await page.goto('/settings')

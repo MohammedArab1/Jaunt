@@ -704,7 +704,7 @@ export function TripDetailPage() {
         title="Delete this trip?"
         description="The days go away, but the plans inside can stay."
         footer={
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <button
               type="button"
               onClick={() => void removeTrip(true)}
