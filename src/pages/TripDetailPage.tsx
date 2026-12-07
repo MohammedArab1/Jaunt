@@ -19,6 +19,7 @@ import {
   ArrowLeft,
   CalendarDays,
   ChevronRight,
+  Lightbulb,
   ListChecks,
   Loader2,
   Luggage,
@@ -32,7 +33,7 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db } from '@/db'
-import type { Activity, PackingItem } from '@/types'
+import type { Activity, PackingItem, TripIdea } from '@/types'
 import { activityMeta } from '@/lib/activityMeta'
 import {
   activityEndDate,
@@ -175,6 +176,15 @@ export function TripDetailPage() {
     [] as PackingItem[],
   )
 
+  const ideas = useLiveQuery(
+    () =>
+      tripId
+        ? db.tripIdeas.where('tripId').equals(tripId).toArray()
+        : Promise.resolve([] as TripIdea[]),
+    [tripId],
+    [] as TripIdea[],
+  )
+
   const weather = useTripWeather(trip)
   const [weatherUnits] = useWeatherUnits()
 
@@ -231,6 +241,11 @@ export function TripDetailPage() {
     return new Map([[trip.id, trip]])
   }, [trip])
 
+  const activityIds = useMemo(
+    () => new Set(activities.map((activity) => activity.id)),
+    [activities],
+  )
+
   if (!profile) return null
 
   if (trip === undefined) {
@@ -273,6 +288,9 @@ export function TripDetailPage() {
   const packingTotal = myPackingItems.length
   const packingDone = myPackingItems.filter((item) => item.packed).length
   const packingProgress = packingTotal === 0 ? 0 : Math.round((packingDone / packingTotal) * 100)
+  const ideaTotal = ideas?.length ?? 0
+  const ideaPlanned =
+    ideas?.filter((idea) => idea.activityId && activityIds.has(idea.activityId)).length ?? 0
   const isPast = today > trip.endDate
   const destinations = tripDestinations(trip)
   const status = tripCountdownLabel(trip.startDate, trip.endDate, today)
@@ -555,6 +573,37 @@ export function TripDetailPage() {
         <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
       </Link>
 
+      <Link
+        to={`/trips/${trip.id}/ideas`}
+        aria-label={`Open ideas for ${trip.name}`}
+        className="group mt-3 flex items-center gap-3.5 rounded-[26px] border border-fg/[0.09] bg-fg/[0.03] p-4 transition hover:border-fg/[0.16] hover:bg-fg/[0.055]"
+      >
+        <span
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-fg/10"
+          style={{ backgroundColor: hexAlpha(trip.color, 0.16), color: trip.color }}
+        >
+          <Lightbulb className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="font-display text-base font-extrabold tracking-[-0.02em] text-fg">
+              Ideas
+            </span>
+            <span className="text-[10px] font-extrabold text-muted/60">
+              {ideaTotal === 0 ? 'Empty' : `${ideaTotal - ideaPlanned} to try`}
+            </span>
+          </span>
+          <span className="mt-0.5 block text-[11px] font-semibold text-muted">
+            {ideaTotal === 0
+              ? 'Places and notes without a day'
+              : ideaPlanned === 0
+                ? 'None of them have a day yet'
+                : `${ideaPlanned} of ${pluralize(ideaTotal, 'idea')} planned`}
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
+      </Link>
+
       <TripWeatherSection
         trip={trip}
         locations={weather.locations}
@@ -735,7 +784,8 @@ export function TripDetailPage() {
       >
         <p className="text-sm font-medium leading-relaxed text-muted">
           Keeping the plans will leave them on your calendar as loose plans, without the trip attached.
-          Deleting them removes their photos and tickets too. The packing list is removed either way.
+          Deleting them removes their photos and tickets too. The packing list and ideas are removed
+          either way.
         </p>
       </Sheet>
     </Page>

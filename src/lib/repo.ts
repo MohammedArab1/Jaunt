@@ -1,5 +1,5 @@
 import { db } from '@/db'
-import type { Activity, Attachment, PackingItem, Profile, Trip, TripDestination } from '@/types'
+import type { Activity, Attachment, PackingItem, Profile, Trip, TripDestination, TripIdea } from '@/types'
 import { newId } from './id'
 import { PACKING_ESSENTIALS } from './packing'
 import {
@@ -39,7 +39,7 @@ async function renumberDay(profileId: string, date: string): Promise<void> {
 
 async function queueDeletion(
   profileId: string,
-  entity: 'trip' | 'activity' | 'attachment' | 'packing',
+  entity: 'trip' | 'activity' | 'attachment' | 'packing' | 'idea',
   entityId: string,
 ): Promise<void> {
   const profile = await db.profiles.get(profileId)
@@ -50,6 +50,19 @@ async function queueDeletion(
     entityId,
     deletedAt: Date.now(),
   })
+}
+
+/** A deleted plan sends its idea back to the pool instead of leaving a dead link. */
+async function unlinkIdeasFromActivity(activityId: string): Promise<void> {
+  const now = Date.now()
+  await db.tripIdeas
+    .where('activityId')
+    .equals(activityId)
+    .modify((idea) => {
+      idea.activityId = undefined
+      idea.dirty = true
+      idea.updatedAt = now
+    })
 }
 
 export async function createActivity(activity: Activity): Promise<void> {
@@ -139,7 +152,7 @@ export async function setActivityCompleted(id: string, completed: boolean): Prom
 export async function deleteActivity(id: string): Promise<void> {
   await db.transaction(
     'rw',
-    [db.activities, db.attachments, db.files, db.profiles, db.deletions],
+    [db.activities, db.attachments, db.files, db.tripIdeas, db.profiles, db.deletions],
     async () => {
       const activity = await db.activities.get(id)
       if (!activity) return
@@ -148,6 +161,7 @@ export async function deleteActivity(id: string): Promise<void> {
       await db.files.bulkDelete(attachments.map((attachment) => attachment.id))
       await db.attachments.bulkDelete(attachments.map((attachment) => attachment.id))
       await db.activities.delete(id)
+      await unlinkIdeasFromActivity(id)
       await queueDeletion(activity.profileId, 'activity', id)
     },
   )
@@ -452,6 +466,95 @@ export async function seedPackingEssentials(
   return added
 }
 
+function nextIdeaSortOrder(ideas: TripIdea[], type: TripIdea['type']): number {
+  const orders = ideas.filter((idea) => idea.type === type).map((idea) => idea.sortOrder)
+  return (orders.length ? Math.max(...orders) : -1) + 1
+}
+
+export async function createTripIdea(input: {
+  profileId: string
+  tripId: string
+  name: string
+  type: TripIdea['type']
+  location?: string
+  url?: string
+  notes?: string
+  destinationId?: string
+}): Promise<TripIdea> {
+  const now = Date.now()
+  const idea: TripIdea = {
+    id: newId(),
+    profileId: input.profileId,
+    tripId: input.tripId,
+    destinationId: input.destinationId,
+    name: input.name.trim(),
+    type: input.type,
+    location: input.location?.trim() || undefined,
+    url: input.url,
+    notes: input.notes?.trim() || undefined,
+    sortOrder: 0,
+    createdAt: now,
+    updatedAt: now,
+    dirty: true,
+  }
+
+  await db.transaction('rw', db.tripIdeas, async () => {
+    const siblings = await db.tripIdeas.where('tripId').equals(input.tripId).toArray()
+    idea.sortOrder = nextIdeaSortOrder(siblings, idea.type)
+    await db.tripIdeas.add(idea)
+  })
+
+  emitLocalChange()
+  return idea
+}
+
+export async function updateTripIdea(idea: TripIdea): Promise<void> {
+  await db.transaction('rw', db.tripIdeas, async () => {
+    const existing = await db.tripIdeas.get(idea.id)
+    if (!existing) return
+
+    let sortOrder = existing.sortOrder
+    if (existing.type !== idea.type) {
+      const siblings = await db.tripIdeas.where('tripId').equals(existing.tripId).toArray()
+      sortOrder = nextIdeaSortOrder(
+        siblings.filter((sibling) => sibling.id !== idea.id),
+        idea.type,
+      )
+    }
+
+    await db.tripIdeas.put({
+      ...idea,
+      profileId: existing.profileId,
+      tripId: existing.tripId,
+      activityId: existing.activityId,
+      name: idea.name.trim(),
+      location: idea.location?.trim() || undefined,
+      notes: idea.notes?.trim() || undefined,
+      sortOrder,
+      dirty: true,
+      updatedAt: Date.now(),
+    })
+  })
+
+  emitLocalChange()
+}
+
+export async function linkIdeaToActivity(ideaId: string, activityId: string): Promise<void> {
+  await db.tripIdeas.update(ideaId, { activityId, dirty: true, updatedAt: Date.now() })
+  emitLocalChange()
+}
+
+export async function deleteTripIdea(id: string): Promise<void> {
+  await db.transaction('rw', [db.tripIdeas, db.profiles, db.deletions], async () => {
+    const idea = await db.tripIdeas.get(id)
+    if (!idea) return
+
+    await db.tripIdeas.delete(id)
+    await queueDeletion(idea.profileId, 'idea', id)
+  })
+  emitLocalChange()
+}
+
 export async function createTrip(input: {
   profileId: string
   name: string
@@ -498,6 +601,7 @@ export async function deleteTrip(tripId: string, deletePlans: boolean): Promise<
       db.trips,
       db.activities,
       db.packingItems,
+      db.tripIdeas,
       db.attachments,
       db.files,
       db.weatherCache,
@@ -535,6 +639,7 @@ export async function deleteTrip(tripId: string, deletePlans: boolean): Promise<
       }
 
       await db.packingItems.where('tripId').equals(tripId).delete()
+      await db.tripIdeas.where('tripId').equals(tripId).delete()
       await db.weatherCache.where('tripId').equals(tripId).delete()
       await db.trips.delete(tripId)
       await queueDeletion(trip.profileId, 'trip', tripId)
@@ -567,6 +672,7 @@ export async function deleteProfileData(profileId: string): Promise<void> {
       db.trips,
       db.activities,
       db.packingItems,
+      db.tripIdeas,
       db.attachments,
       db.files,
       db.weatherCache,
@@ -584,6 +690,7 @@ export async function deleteProfileData(profileId: string): Promise<void> {
       await db.attachments.bulkDelete(attachments.map((attachment) => attachment.id))
       await db.activities.where('profileId').equals(profileId).delete()
       await db.packingItems.where('profileId').equals(profileId).delete()
+      await db.tripIdeas.where('profileId').equals(profileId).delete()
       await db.weatherCache.where('profileId').equals(profileId).delete()
       await db.trips.where('profileId').equals(profileId).delete()
       await db.deletions.where('profileId').equals(profileId).delete()

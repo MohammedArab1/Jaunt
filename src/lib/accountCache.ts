@@ -42,6 +42,7 @@ export async function clearAccountCache(userId: string): Promise<void> {
       db.trips,
       db.activities,
       db.packingItems,
+      db.tripIdeas,
       db.attachments,
       db.files,
       db.weatherCache,
@@ -59,6 +60,7 @@ export async function clearAccountCache(userId: string): Promise<void> {
 
       await db.activities.where('profileId').equals(userId).delete()
       await db.packingItems.where('profileId').equals(userId).delete()
+      await db.tripIdeas.where('profileId').equals(userId).delete()
       await db.weatherCache.where('profileId').equals(userId).delete()
       await db.trips.where('profileId').equals(userId).delete()
       await db.deletions.where('profileId').equals(userId).delete()

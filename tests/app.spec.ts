@@ -785,6 +785,84 @@ test('builds a packing list, checks items off, and keeps it after reload', async
   await expect(page.getByRole('button', { name: 'Mark Camera as not packed' })).toBeVisible()
 })
 
+test('saves ideas, promotes one to a plan, and frees it when the plan is deleted', async ({ page }) => {
+  await onboard(page, 'Dreamer')
+  const start = localDayKey(2)
+  const end = localDayKey(4)
+  await createTrip(page, 'Ideas trip', start, end)
+
+  await page.getByRole('link', { name: 'Open ideas for Ideas trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+
+  await page.getByLabel('Idea').fill('Ramen alley')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Edit Ramen alley' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Shopping', exact: true }).click()
+  await page.getByLabel('Idea').fill('Vintage market')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Edit Vintage market' })).toBeVisible()
+
+  // Promoting an idea opens the plan editor with its details already filled in.
+  await page.getByRole('button', { name: 'Add Ramen alley to a day' }).click()
+  await expect(page.getByLabel('What is it?')).toHaveValue('Ramen alley')
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+
+  await expect(page.getByRole('button', { name: 'Open plan Ramen alley' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add Vintage market to a day' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Open plan Ramen alley' })).toBeVisible()
+
+  // Deleting the plan sends the idea back to the pool.
+  await page.getByRole('button', { name: 'Open plan Ramen alley' }).click()
+  await page.getByRole('button', { name: 'Delete plan' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Add Ramen alley to a day' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to trip' }).click()
+  await expect(page.getByText('2 to try')).toBeVisible()
+  await expect(page.getByText('None of them have a day yet')).toBeVisible()
+
+  await page.goto('/settings')
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Download backup/ }).click()
+  const download = await downloadPromise
+  const backupPath = test.info().outputPath('ideas-backup.json')
+  await download.saveAs(backupPath)
+  const backup = JSON.parse(await readFile(backupPath, 'utf8'))
+  expect(backup.tripIdeas).toHaveLength(2)
+})
+
+test('edits an idea, hides planned ones, and finds ideas in search', async ({ page }) => {
+  await onboard(page, 'Planner')
+  await createTrip(page, 'Search trip', localDayKey(2), localDayKey(4))
+
+  await page.getByRole('link', { name: 'Open ideas for Search trip' }).click()
+  await page.getByLabel('Idea').fill('Tacos')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Edit Tacos' }).click()
+  await page.getByLabel('What is it?').fill('Taco stand')
+  await page.getByLabel('Address or place').fill('Centro')
+  await page.getByRole('button', { name: 'Save idea' }).click()
+  await expect(page.getByRole('button', { name: 'Edit Taco stand' })).toBeVisible()
+  await expect(page.getByText('Centro')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Add Taco stand to a day' }).click()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Open plan Taco stand' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Hide planned' }).click()
+  await expect(page.getByRole('heading', { name: 'Every idea has a day.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show planned ideas' }).click()
+  await expect(page.getByRole('button', { name: 'Open plan Taco stand' })).toBeVisible()
+
+  await page.goto('/search')
+  await page.getByRole('searchbox').fill('Centro')
+  await expect(page.getByRole('link', { name: 'Open idea Taco stand' })).toBeVisible()
+})
+
 test('opens PDF attachments in the in-app viewer', async ({ page, context }) => {
   await onboard(page, 'PDF')
   await page.getByLabel('Add a plan', { exact: true }).click()

@@ -226,6 +226,10 @@ router.delete(
             'SELECT id FROM packing_items WHERE trip_id = $1',
             [trip.id],
           )
+          const ideas = await client.query<{ id: string }>(
+            'SELECT id FROM trip_ideas WHERE trip_id = $1',
+            [trip.id],
+          )
 
           for (const memberId of memberIds) {
             await addTombstones(client, [memberId], 'trip', trip.id, deletedAt)
@@ -237,6 +241,9 @@ router.delete(
             }
             for (const item of packingItems.rows) {
               await addTombstones(client, [memberId], 'packing', item.id, deletedAt)
+            }
+            for (const idea of ideas.rows) {
+              await addTombstones(client, [memberId], 'idea', idea.id, deletedAt)
             }
           }
         }

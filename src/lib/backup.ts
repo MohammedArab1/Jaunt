@@ -1,6 +1,7 @@
 import { db } from '@/db'
-import type { AccountExport, AuthUser, Backup, BackupFile, Profile } from '@/types'
+import type { AccountExport, AuthUser, Backup, BackupFile, Profile, TripIdea } from '@/types'
 import { isPackingCategory } from './packing'
+import { isActivityType } from './activityMeta'
 import { todayKey } from './dates'
 import { safeExternalUrl } from './utils'
 
@@ -39,6 +40,9 @@ export async function buildBackup(): Promise<Backup> {
   const packingItems = profileIds.length
     ? await db.packingItems.where('profileId').anyOf(profileIds).toArray()
     : []
+  const tripIdeas = profileIds.length
+    ? await db.tripIdeas.where('profileId').anyOf(profileIds).toArray()
+    : []
   const attachments = profileIds.length
     ? await db.attachments.where('profileId').anyOf(profileIds).toArray()
     : []
@@ -64,6 +68,7 @@ export async function buildBackup(): Promise<Backup> {
     trips,
     activities,
     packingItems,
+    tripIdeas,
     attachments: backupAttachments,
   }
 }
@@ -86,10 +91,11 @@ export async function downloadBackup(): Promise<void> {
 }
 
 export async function buildAccountExport(user: AuthUser): Promise<AccountExport> {
-  const [trips, activities, packingItems, attachments] = await Promise.all([
+  const [trips, activities, packingItems, tripIdeas, attachments] = await Promise.all([
     db.trips.where('profileId').equals(user.id).toArray(),
     db.activities.where('profileId').equals(user.id).toArray(),
     db.packingItems.where('profileId').equals(user.id).toArray(),
+    db.tripIdeas.where('profileId').equals(user.id).toArray(),
     db.attachments.where('profileId').equals(user.id).toArray(),
   ])
   const files = await db.files.bulkGet(attachments.map((attachment) => attachment.id))
@@ -112,6 +118,7 @@ export async function buildAccountExport(user: AuthUser): Promise<AccountExport>
     trips,
     activities,
     packingItems,
+    tripIdeas,
     attachments: exportedAttachments,
   }
 }
@@ -177,6 +184,11 @@ export async function restoreBackup(text: string): Promise<Backup> {
       .filter((trip) => profileIds.has(trip.profileId))
       .map((trip) => String(trip.id)),
   )
+  const restoredActivityIds = new Set(
+    parsed.activities
+      .filter((activity) => profileIds.has(activity.profileId))
+      .map((activity) => String(activity.id)),
+  )
   const packingItems = (Array.isArray(parsed.packingItems) ? parsed.packingItems : [])
     .filter(
       (item) =>
@@ -197,6 +209,32 @@ export async function restoreBackup(text: string): Promise<Backup> {
       dirty: false,
     }))
 
+  const tripIdeas: TripIdea[] = (Array.isArray(parsed.tripIdeas) ? parsed.tripIdeas : [])
+    .filter(
+      (idea) =>
+        profileIds.has(String(idea.profileId)) && restoredTripIds.has(String(idea.tripId)),
+    )
+    .map((idea) => {
+      const activityId = idea.activityId ? String(idea.activityId) : undefined
+      return {
+        id: String(idea.id),
+        profileId: String(idea.profileId),
+        tripId: String(idea.tripId),
+        destinationId: idea.destinationId ? String(idea.destinationId) : undefined,
+        name: String(idea.name ?? '').trim() || 'Idea',
+        type: isActivityType(idea.type) ? idea.type : ('other' as const),
+        location: idea.location ? String(idea.location) : undefined,
+        url: safeExternalUrl(idea.url),
+        notes: idea.notes ? String(idea.notes) : undefined,
+        // Drop links to plans that are not part of this backup.
+        activityId: activityId && restoredActivityIds.has(activityId) ? activityId : undefined,
+        sortOrder: Number(idea.sortOrder) || 0,
+        createdAt: Number(idea.createdAt) || Date.now(),
+        updatedAt: Number(idea.updatedAt) || Number(idea.createdAt) || Date.now(),
+        dirty: false,
+      }
+    })
+
   await db.transaction(
     'rw',
     [
@@ -204,6 +242,7 @@ export async function restoreBackup(text: string): Promise<Backup> {
       db.trips,
       db.activities,
       db.packingItems,
+      db.tripIdeas,
       db.attachments,
       db.files,
       db.weatherCache,
@@ -224,6 +263,7 @@ export async function restoreBackup(text: string): Promise<Backup> {
         }
         await db.activities.where('profileId').anyOf(guestIds).delete()
         await db.packingItems.where('profileId').anyOf(guestIds).delete()
+        await db.tripIdeas.where('profileId').anyOf(guestIds).delete()
         await db.weatherCache.where('profileId').anyOf(guestIds).delete()
         await db.trips.where('profileId').anyOf(guestIds).delete()
         await db.deletions.where('profileId').anyOf(guestIds).delete()
@@ -249,6 +289,9 @@ export async function restoreBackup(text: string): Promise<Backup> {
       }
       if (packingItems.length) {
         await db.packingItems.bulkAdd(packingItems)
+      }
+      if (tripIdeas.length) {
+        await db.tripIdeas.bulkAdd(tripIdeas)
       }
       if (records.length) {
         await db.attachments.bulkAdd(records.map((record) => record.attachment))

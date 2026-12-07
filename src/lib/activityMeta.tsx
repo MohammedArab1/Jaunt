@@ -42,3 +42,7 @@ export const ACTIVITY_TYPE_ORDER: ActivityType[] = [
 export function activityMeta(type: ActivityType): ActivityMeta {
   return ACTIVITY_META[type] ?? ACTIVITY_META.other
 }
+
+export function isActivityType(value: unknown): value is ActivityType {
+  return typeof value === 'string' && ACTIVITY_TYPE_ORDER.includes(value as ActivityType)
+}

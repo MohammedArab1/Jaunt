@@ -98,7 +98,7 @@ export async function getActivityParticipants(
 export async function addTombstones(
   client: DbClient,
   userIds: string[],
-  entity: 'trip' | 'activity' | 'attachment' | 'packing',
+  entity: 'trip' | 'activity' | 'attachment' | 'packing' | 'idea',
   entityId: string,
   deletedAt: number,
 ): Promise<void> {
@@ -122,6 +122,10 @@ export async function bumpTripRevisions(client: DbClient, tripId: string): Promi
   )
   await client.query(
     `UPDATE packing_items SET revision = nextval('sync_revision_seq') WHERE trip_id = $1`,
+    [tripId],
+  )
+  await client.query(
+    `UPDATE trip_ideas SET revision = nextval('sync_revision_seq') WHERE trip_id = $1`,
     [tripId],
   )
   await client.query(

@@ -316,6 +316,10 @@ router.delete(
           'SELECT id FROM activities WHERE trip_id = $1 AND user_id = $2',
           [tripId, ownerId],
         )
+        const ideas = await client.query<{ id: string }>(
+          'SELECT id FROM trip_ideas WHERE trip_id = $1',
+          [tripId],
+        )
         const packingItems = await client.query<{ id: string }>(
           'SELECT id FROM packing_items WHERE trip_id = $1 AND owner_user_id = $2',
           [tripId, memberId],
@@ -324,6 +328,9 @@ router.delete(
         const participants = await getTripParticipantIds(client, tripId)
         for (const activity of activities.rows) {
           await addTombstones(client, [memberId], 'activity', activity.id, deletedAt)
+        }
+        for (const idea of ideas.rows) {
+          await addTombstones(client, [memberId], 'idea', idea.id, deletedAt)
         }
         for (const item of packingItems.rows) {
           await addTombstones(client, participants, 'packing', item.id, deletedAt)
@@ -387,6 +394,10 @@ router.post(
         'SELECT id FROM activities WHERE trip_id = $1 AND user_id = $2',
         [tripId, ownerId],
       )
+      const ideas = await client.query<{ id: string }>(
+        'SELECT id FROM trip_ideas WHERE trip_id = $1',
+        [tripId],
+      )
       const packingItems = await client.query<{ id: string }>(
         'SELECT id FROM packing_items WHERE trip_id = $1 AND owner_user_id = $2',
         [tripId, userId],
@@ -395,6 +406,9 @@ router.post(
       const participants = await getTripParticipantIds(client, tripId)
       for (const activity of activities.rows) {
         await addTombstones(client, [userId], 'activity', activity.id, deletedAt)
+      }
+      for (const idea of ideas.rows) {
+        await addTombstones(client, [userId], 'idea', idea.id, deletedAt)
       }
       for (const item of packingItems.rows) {
         await addTombstones(client, participants, 'packing', item.id, deletedAt)

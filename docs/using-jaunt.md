@@ -18,6 +18,7 @@ Any account owner can open a trip → **People** → invite another user by emai
 
 - **Owners** can edit trip details, invite/remove people, and delete the trip.
 - **Members** can view the trip and add, edit, complete, reorder, or delete plans and ticket files. They cannot change trip details or manage members.
+- **Ideas are shared.** Everyone on the trip can add, edit, and remove ideas, and promote them to plans.
 - **Packing lists are personal.** Everyone on the trip can select and view each other’s lists, but only the list owner can add, check off, edit, or remove items. A traveler’s list is removed if they leave or are removed from the trip.
 - Members can leave a shared trip from the People sheet.
 - Accepted shared trips sync down and work offline like any other trip. Removing someone from a trip clears the shared copy on their device the next time they sync.
@@ -25,9 +26,9 @@ Any account owner can open a trip → **People** → invite another user by emai
 
 ### Public read-only links
 
-A trip owner can open a trip → **Share** → **Create public link**. The link opens a standalone read-only itinerary page for people who do not have a Jaunt account. The page shows the trip name, destination, dates, and the day-by-day itinerary (plan names, dates, times, locations, and types).
+A trip owner can open a trip → **Share** → **Create public link**. The link opens a standalone read-only itinerary page for people who do not have a Jaunt account. The page shows the trip name, destination, dates, the day-by-day itinerary (plan names, dates, times, locations, and types), and the trip's ideas (names, types, locations, and whether they already have a day).
 
-For privacy, public pages deliberately **do not** include trip/plan notes, confirmation numbers, external links, or ticket/photo attachments. Revoking a link from the Share sheet makes the old URL return “no longer available” immediately. Anyone with the URL can view the page, so treat the link as unlisted rather than password-protected.
+For privacy, public pages deliberately **do not** include trip/plan/idea notes, confirmation numbers, external links, or ticket/photo attachments. Revoking a link from the Share sheet makes the old URL return “no longer available” immediately. Anyone with the URL can view the page, so treat the link as unlisted rather than password-protected.
 
 ## Security
 
@@ -49,7 +50,7 @@ Account display name and color start from the email and can be changed in **Sett
 
 ## Deleting an account
 
-You can delete your own account from **Settings → Your data → Delete account**. Type **Delete** to confirm. This permanently removes the account, trips, plans, packing lists, and ticket files from the server and this device. The action cannot be undone, so use **Download my data** first if you want a copy.
+You can delete your own account from **Settings → Your data → Delete account**. Type **Delete** to confirm. This permanently removes the account, trips, plans, ideas, packing lists, and ticket files from the server and this device. The action cannot be undone, so use **Download my data** first if you want a copy.
 
 The confirmation is a typed **Delete**, not your password, so only do this on a device you trust.
 
@@ -94,6 +95,6 @@ Settings includes a home-screen section with an install button where supported. 
 
 ## Guest profile backups
 
-**Settings → Your data → Download backup** exports all **guest** profiles, trips, plans, packing lists, and ticket files into one JSON file. Account cache data is intentionally excluded. Restoring replaces guest data only; account data and sync cursors are left alone.
+**Settings → Your data → Download backup** exports all **guest** profiles, trips, plans, ideas, packing lists, and ticket files into one JSON file. Account cache data is intentionally excluded. Restoring replaces guest data only; account data and sync cursors are left alone.
 
 Account data lives in PostgreSQL; see [Database backups](self-hosting.md#database-backups) in the self-hosting guide.

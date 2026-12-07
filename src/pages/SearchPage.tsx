@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Clock, Luggage, Search, X } from 'lucide-react'
+import { ChevronRight, Clock, Lightbulb, Luggage, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { db } from '@/db'
-import type { Activity, PackingItem, Trip } from '@/types'
+import type { Activity, PackingItem, Trip, TripIdea } from '@/types'
 import { activityMeta } from '@/lib/activityMeta'
 import { activityScheduleLabel, compactDateRange, formatDay } from '@/lib/dates'
 import { packingCategoryLabel } from '@/lib/packing'
@@ -71,6 +71,15 @@ export function SearchPage() {
     [] as PackingItem[],
   )
 
+  const ideas = useLiveQuery(
+    () =>
+      profileId
+        ? db.tripIdeas.where('profileId').equals(profileId).toArray()
+        : Promise.resolve([] as TripIdea[]),
+    [profileId],
+    [] as TripIdea[],
+  )
+
   const trimmed = query.trim()
   const tokens = useMemo(
     () => (trimmed.length >= 2 ? normalize(trimmed).split(/\s+/).filter(Boolean) : []),
@@ -85,6 +94,7 @@ export function SearchPage() {
         trips: [] as Trip[],
         plans: [] as Activity[],
         packing: [] as PackingItem[],
+        ideas: [] as TripIdea[],
       }
     }
 
@@ -114,19 +124,27 @@ export function SearchPage() {
       )
       .sort((a, b) => a.tripId.localeCompare(b.tripId) || a.sortOrder - b.sortOrder)
 
-    return { trips: tripMatches, plans: planMatches, packing: packingMatches }
-  }, [activities, packingItems, tokens, tripsById, trips])
+    const ideaMatches = ideas
+      .filter(
+        (idea) =>
+          tripsById.has(idea.tripId) &&
+          matches([idea.name, idea.location, idea.notes, activityMeta(idea.type).label], tokens),
+      )
+      .sort((a, b) => a.tripId.localeCompare(b.tripId) || a.sortOrder - b.sortOrder)
+
+    return { trips: tripMatches, plans: planMatches, packing: packingMatches, ideas: ideaMatches }
+  }, [activities, ideas, packingItems, tokens, tripsById, trips])
 
   if (!profile) return null
 
-  const total = results.trips.length + results.plans.length + results.packing.length
+  const total = results.trips.length + results.plans.length + results.packing.length + results.ideas.length
 
   return (
     <Page>
       <PageHeader
         eyebrow="Find anything"
         title="Search"
-        description="Trips, plans, packing lists, places, confirmation numbers, and notes — all in one place."
+        description="Trips, plans, packing lists, ideas, places, confirmation numbers, and notes — all in one place."
         showSearch={false}
       />
 
@@ -170,8 +188,8 @@ export function SearchPage() {
             Find anything in your plans.
           </h2>
           <p className="mx-auto mt-1.5 max-w-sm text-xs font-medium leading-relaxed text-muted">
-            Try a city, a restaurant, a confirmation code, a packing item, or a phrase from a note.
-            Everything you can see in Jaunt is searchable, including shared trips.
+            Try a city, a restaurant, a confirmation code, a packing item, an idea, or a phrase from
+            a note. Everything you can see in Jaunt is searchable, including shared trips.
           </p>
         </div>
       ) : total === 0 ? (
@@ -179,7 +197,7 @@ export function SearchPage() {
           <EmptyState
             icon={<Search className="h-6 w-6" />}
             title="Nothing matched."
-            description={`No trips, plans, or packing items include “${trimmed}”. Try a shorter word or a different spelling.`}
+            description={`No trips, plans, packing items, or ideas include “${trimmed}”. Try a shorter word or a different spelling.`}
           />
         </div>
       ) : (
@@ -276,6 +294,67 @@ export function SearchPage() {
                           {packingCategoryLabel(item.category)}
                           {item.quantity > 1 ? ` · ×${item.quantity}` : ''}
                         </span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+                    </Link>
+                  )
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {results.ideas.length > 0 ? (
+            <section>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="eyebrow">Ideas</p>
+                <span className="text-[10px] font-extrabold text-muted/50">
+                  {results.ideas.length}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {results.ideas.map((idea) => {
+                  const trip = tripsById.get(idea.tripId)
+                  const meta = activityMeta(idea.type)
+                  const Icon = meta.icon
+                  const noteMatch = matchedValue([idea.notes], tokens)
+                  return (
+                    <Link
+                      key={idea.id}
+                      to={`/trips/${idea.tripId}/ideas`}
+                      aria-label={`Open idea ${idea.name}`}
+                      className="surface flex items-center gap-3 p-3.5 transition hover:bg-fg/[0.05]"
+                    >
+                      <span
+                        className="type-color-text grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-fg/[0.08]"
+                        style={{
+                          ...cssVars({ '--type-color': meta.color }),
+                          backgroundColor: hexAlpha(meta.color, 0.14),
+                        }}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="break-words font-display text-base font-extrabold leading-tight tracking-[-0.02em] text-fg">
+                            {idea.name}
+                          </span>
+                          {idea.activityId ? (
+                            <span className="chip shrink-0 text-[9px]">Planned</span>
+                          ) : (
+                            <span className="chip shrink-0 text-[9px]">
+                              <Lightbulb className="h-3 w-3" /> No day
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] font-semibold text-muted">
+                          {trip ? `${trip.emoji} ${trip.name}` : 'Trip'} · {meta.label}
+                          {idea.location ? ` · ${idea.location}` : ''}
+                        </span>
+                        {noteMatch ? (
+                          <span className="mt-1 line-clamp-2 block text-[11px] font-medium leading-relaxed text-muted/70">
+                            {noteMatch}
+                          </span>
+                        ) : null}
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
                     </Link>

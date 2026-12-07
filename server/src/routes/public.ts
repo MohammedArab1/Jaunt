@@ -37,6 +37,16 @@ interface PublicActivityRow {
   created_at: string
 }
 
+interface PublicIdeaRow {
+  id: string
+  name: string
+  type: string
+  location: string | null
+  activity_id: string | null
+  sort_order: number
+  created_at: string
+}
+
 function notFound(res: Response): void {
   res.status(404).json({ error: 'This shared itinerary is no longer available.' })
 }
@@ -77,6 +87,18 @@ router.get(
       [trip.id],
     )
 
+    // Ideas are part of the shared itinerary, but their notes and links stay
+    // private like plan notes and links do.
+    const ideasResult = await pool.query<PublicIdeaRow>(
+      `SELECT id, name, type, location, activity_id, sort_order, created_at
+       FROM trip_ideas
+       WHERE trip_id = $1
+       ORDER BY sort_order ASC, created_at ASC`,
+      [trip.id],
+    )
+
+    const activityIds = new Set(activitiesResult.rows.map((activity) => activity.id))
+
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     res.json({
@@ -102,6 +124,15 @@ router.get(
         completed: activity.completed,
         sortOrder: activity.sort_order,
         createdAt: Number(activity.created_at),
+      })),
+      ideas: ideasResult.rows.map((idea) => ({
+        id: idea.id,
+        name: idea.name,
+        type: idea.type,
+        location: idea.location,
+        planned: Boolean(idea.activity_id && activityIds.has(idea.activity_id)),
+        sortOrder: idea.sort_order,
+        createdAt: Number(idea.created_at),
       })),
     })
   }),

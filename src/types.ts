@@ -100,6 +100,27 @@ export interface PackingItem {
   dirty?: boolean
 }
 
+/**
+ * A place or note that belongs to a trip but not to a day yet. Once it is
+ * promoted to a plan, `activityId` points at that plan.
+ */
+export interface TripIdea {
+  id: string
+  profileId: string
+  tripId: string
+  destinationId?: string
+  name: string
+  type: ActivityType
+  location?: string
+  url?: string
+  notes?: string
+  activityId?: string
+  sortOrder: number
+  createdAt: number
+  updatedAt: number
+  dirty?: boolean
+}
+
 export interface Attachment {
   id: string
   activityId: string
@@ -121,7 +142,7 @@ export interface FileRecord {
 export interface PendingDeletion {
   id?: number
   profileId: string
-  entity: 'trip' | 'activity' | 'attachment' | 'packing'
+  entity: 'trip' | 'activity' | 'attachment' | 'packing' | 'idea'
   entityId: string
   deletedAt: number
 }
@@ -144,6 +165,7 @@ export interface Backup {
   trips: Trip[]
   activities: Activity[]
   packingItems?: PackingItem[]
+  tripIdeas?: TripIdea[]
   attachments: BackupFile[]
 }
 
@@ -155,6 +177,7 @@ export interface AccountExport {
   trips: Trip[]
   activities: Activity[]
   packingItems: PackingItem[]
+  tripIdeas: TripIdea[]
   attachments: BackupFile[]
 }
 
@@ -163,6 +186,11 @@ export interface ActivityDefaults {
   tripId?: string
   startTime?: string
   type?: ActivityType
+  destinationId?: string
+  name?: string
+  location?: string
+  url?: string
+  notes?: string
 }
 
 export interface AuthUser {
@@ -233,6 +261,21 @@ export interface SyncPackingItem {
   updatedAt: number
 }
 
+export interface SyncTripIdea {
+  id: string
+  tripId: string
+  destinationId?: string | null
+  name: string
+  type: ActivityType
+  location?: string | null
+  url?: string | null
+  notes?: string | null
+  activityId?: string | null
+  sortOrder: number
+  createdAt: number
+  updatedAt: number
+}
+
 export interface SyncAttachment {
   id: string
   activityId: string
@@ -245,7 +288,7 @@ export interface SyncAttachment {
 }
 
 export interface SyncDeletion {
-  entity: 'trip' | 'activity' | 'attachment' | 'packing'
+  entity: 'trip' | 'activity' | 'attachment' | 'packing' | 'idea'
   id: string
   deletedAt: number
 }
@@ -255,6 +298,7 @@ export interface SyncRequest {
   trips: SyncTrip[]
   activities: SyncActivity[]
   packingItems: SyncPackingItem[]
+  tripIdeas: SyncTripIdea[]
   attachments: SyncAttachment[]
   deletions: SyncDeletion[]
 }
@@ -264,6 +308,7 @@ export interface SyncResponse {
   trips: SyncTrip[]
   activities: SyncActivity[]
   packingItems: SyncPackingItem[]
+  tripIdeas: SyncTripIdea[]
   attachments: SyncAttachment[]
   travelers: SyncTraveler[]
   deletions: SyncDeletion[]
@@ -322,6 +367,16 @@ export interface PublicTripActivity {
   createdAt: number
 }
 
+export interface PublicTripIdea {
+  id: string
+  name: string
+  type: ActivityType
+  location?: string | null
+  planned: boolean
+  sortOrder: number
+  createdAt: number
+}
+
 export interface PublicTripPayload {
   trip: {
     name: string
@@ -333,6 +388,7 @@ export interface PublicTripPayload {
     ownerName: string
   }
   activities: PublicTripActivity[]
+  ideas: PublicTripIdea[]
 }
 
 export interface CityOption {

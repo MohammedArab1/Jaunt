@@ -107,6 +107,21 @@ const packingItemSchema = z.object({
   updatedAt: z.number().int().nonnegative(),
 })
 
+const tripIdeaSchema = z.object({
+  id: z.string().min(1).max(100),
+  tripId: z.string().min(1).max(100),
+  destinationId: z.string().max(100).nullish(),
+  name: z.string().min(1).max(200),
+  type: z.enum(['flight', 'lodging', 'food', 'experience', 'transport', 'event', 'shopping', 'other']),
+  location: z.string().max(300).nullish(),
+  url: httpUrl,
+  notes: z.string().max(10_000).nullish(),
+  activityId: z.string().max(100).nullish(),
+  sortOrder: z.number().int(),
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+})
+
 const attachmentSchema = z.object({
   id: z.string().min(1).max(100),
   activityId: z.string().min(1).max(100),
@@ -122,7 +137,7 @@ const attachmentSchema = z.object({
 })
 
 const deletionSchema = z.object({
-  entity: z.enum(['trip', 'activity', 'attachment', 'packing']),
+  entity: z.enum(['trip', 'activity', 'attachment', 'packing', 'idea']),
   id: z.string().min(1).max(100),
   deletedAt: z.number().int().nonnegative(),
 })
@@ -132,6 +147,7 @@ const syncSchema = z.object({
   trips: z.array(tripSchema).max(500).default([]),
   activities: z.array(activitySchema).max(3000).default([]),
   packingItems: z.array(packingItemSchema).max(3000).default([]),
+  tripIdeas: z.array(tripIdeaSchema).max(3000).default([]),
   attachments: z.array(attachmentSchema).max(3000).default([]),
   deletions: z.array(deletionSchema).max(3000).default([]),
 })
@@ -279,6 +295,50 @@ async function upsertPackingItem(
   )
 }
 
+async function upsertTripIdea(
+  client: PoolClient,
+  ownerId: string,
+  idea: SyncRequest['tripIdeas'][number] & {
+    resolvedTripId: string
+    resolvedActivityId: string | null
+  },
+): Promise<void> {
+  await client.query(
+    `INSERT INTO trip_ideas
+       (user_id, id, trip_id, destination_id, name, type, location, url, notes, activity_id,
+        sort_order, created_at, updated_at, revision)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, nextval('sync_revision_seq'))
+     ON CONFLICT (user_id, id) DO UPDATE SET
+       trip_id = EXCLUDED.trip_id,
+       destination_id = EXCLUDED.destination_id,
+       name = EXCLUDED.name,
+       type = EXCLUDED.type,
+       location = EXCLUDED.location,
+       url = EXCLUDED.url,
+       notes = EXCLUDED.notes,
+       activity_id = EXCLUDED.activity_id,
+       sort_order = EXCLUDED.sort_order,
+       created_at = LEAST(trip_ideas.created_at, EXCLUDED.created_at),
+       updated_at = EXCLUDED.updated_at,
+       revision = nextval('sync_revision_seq')`,
+    [
+      ownerId,
+      idea.id,
+      idea.resolvedTripId,
+      idea.destinationId ?? null,
+      idea.name,
+      idea.type,
+      idea.location ?? null,
+      idea.url ?? null,
+      idea.notes ?? null,
+      idea.resolvedActivityId,
+      idea.sortOrder,
+      idea.createdAt,
+      idea.updatedAt,
+    ],
+  )
+}
+
 async function upsertAttachment(
   client: PoolClient,
   ownerId: string,
@@ -407,6 +467,44 @@ async function pushPackingItems(
   }
 }
 
+async function pushTripIdeas(
+  client: PoolClient,
+  userId: string,
+  ideas: SyncRequest['tripIdeas'],
+): Promise<void> {
+  for (const idea of ideas) {
+    const existingResult = await client.query<{ user_id: string; trip_id: string }>(
+      'SELECT user_id, trip_id FROM trip_ideas WHERE id = $1 LIMIT 1',
+      [idea.id],
+    )
+    const existing = existingResult.rows[0]
+
+    // Ideas are trip content, so any accepted member can edit them. They stay
+    // in the trip they were created in.
+    let ownerId = userId
+    let resolvedTripId = idea.tripId
+
+    if (existing) {
+      if (!(await getTripAccess(client, userId, existing.trip_id))) continue
+      ownerId = existing.user_id
+      resolvedTripId = existing.trip_id
+    } else {
+      const access = await getTripAccess(client, userId, idea.tripId)
+      if (!access) continue
+      ownerId = access.ownerId
+    }
+
+    // An idea can only point at a plan that lives in the same trip.
+    let resolvedActivityId: string | null = null
+    if (idea.activityId) {
+      const activity = await getActivityMeta(client, idea.activityId)
+      if (activity && activity.trip_id === resolvedTripId) resolvedActivityId = activity.id
+    }
+
+    await upsertTripIdea(client, ownerId, { ...idea, resolvedTripId, resolvedActivityId })
+  }
+}
+
 async function pushAttachments(
   client: PoolClient,
   userId: string,
@@ -426,6 +524,30 @@ async function applyDeletions(
   deletions: SyncRequest['deletions'],
 ): Promise<void> {
   for (const deletion of deletions) {
+    if (deletion.entity === 'idea') {
+      const result = await client.query<{ user_id: string; trip_id: string }>(
+        'SELECT user_id, trip_id FROM trip_ideas WHERE id = $1 LIMIT 1',
+        [deletion.id],
+      )
+      const idea = result.rows[0]
+
+      if (!idea) {
+        // Acknowledge the local delete even if the server never had the row.
+        await addTombstones(client, [userId], 'idea', deletion.id, deletion.deletedAt)
+        continue
+      }
+
+      if (!(await getTripAccess(client, userId, idea.trip_id))) continue
+
+      const participants = await getTripParticipantIds(client, idea.trip_id)
+      await client.query('DELETE FROM trip_ideas WHERE user_id = $1 AND id = $2', [
+        idea.user_id,
+        deletion.id,
+      ])
+      await addTombstones(client, participants, 'idea', deletion.id, deletion.deletedAt)
+      continue
+    }
+
     if (deletion.entity === 'packing') {
       const result = await client.query<{
         user_id: string
@@ -486,6 +608,13 @@ async function applyDeletions(
           activity.user_id,
           deletion.id,
         ])
+        // Ideas that pointed at this plan go back to the pool for everyone.
+        await client.query(
+          `UPDATE trip_ideas
+           SET activity_id = NULL, revision = nextval('sync_revision_seq')
+           WHERE activity_id = $1`,
+          [deletion.id],
+        )
         await addTombstones(client, participants, 'activity', deletion.id, deletion.deletedAt)
       } else {
         await addTombstones(client, [userId], 'activity', deletion.id, deletion.deletedAt)
@@ -541,6 +670,7 @@ router.post(
       await pushTrips(client, userId, input.trips)
       await pushActivities(client, userId, input.activities)
       await pushPackingItems(client, userId, input.packingItems)
+      await pushTripIdeas(client, userId, input.tripIdeas)
       await pushAttachments(client, userId, input.attachments)
       await applyDeletions(client, userId, input.deletions)
 
@@ -612,6 +742,23 @@ router.post(
            )
          )
          ORDER BY p.revision ASC`,
+        [userId, input.lastRevision],
+      )
+
+      const tripIdeasResult = await client.query(
+        `SELECT i.id, i.trip_id, i.destination_id, i.name, i.type, i.location, i.url, i.notes,
+                i.activity_id, i.sort_order, i.created_at, i.updated_at, i.revision
+         FROM trip_ideas i
+         WHERE i.revision > $2 AND EXISTS (
+           SELECT 1 FROM trips t
+           WHERE t.id = i.trip_id AND (
+             t.user_id = $1 OR EXISTS (
+               SELECT 1 FROM trip_members m
+               WHERE m.trip_id = t.id AND m.user_id = $1 AND m.status = 'accepted'
+             )
+           )
+         )
+         ORDER BY i.revision ASC`,
         [userId, input.lastRevision],
       )
 
@@ -722,6 +869,24 @@ router.post(
         }
       })
 
+      const tripIdeas = tripIdeasResult.rows.map((row) => {
+        bump(Number(row.revision))
+        return {
+          id: row.id,
+          tripId: row.trip_id,
+          destinationId: row.destination_id,
+          name: row.name,
+          type: row.type,
+          location: row.location,
+          url: row.url,
+          notes: row.notes,
+          activityId: row.activity_id,
+          sortOrder: row.sort_order,
+          createdAt: Number(row.created_at),
+          updatedAt: Number(row.updated_at),
+        }
+      })
+
       const attachments = attachmentsResult.rows.map((row) => {
         bump(Number(row.revision))
         return {
@@ -739,14 +904,14 @@ router.post(
       const deletions = tombstonesResult.rows.map((row) => {
         bump(Number(row.revision))
         return {
-          entity: row.entity_type as 'trip' | 'activity' | 'attachment' | 'packing',
+          entity: row.entity_type as 'trip' | 'activity' | 'attachment' | 'packing' | 'idea',
           id: row.entity_id,
           deletedAt: Number(row.deleted_at),
         }
       })
 
       res.setHeader('Cache-Control', 'no-store')
-      res.json({ cursor, trips, activities, packingItems, attachments, travelers, deletions })
+      res.json({ cursor, trips, activities, packingItems, tripIdeas, attachments, travelers, deletions })
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined)
       throw error

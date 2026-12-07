@@ -168,6 +168,7 @@ export function AccountSettingsPage() {
     const imported = [pluralize(result.activities, 'plan')]
     if (result.trips > 0) imported.push(pluralize(result.trips, 'trip'))
     if (result.packingItems > 0) imported.push(pluralize(result.packingItems, 'packing item'))
+    if (result.ideas > 0) imported.push(pluralize(result.ideas, 'idea'))
     toast(`Imported ${imported.join(', ')}.`, 'success', 5000)
     setImportTarget(null)
     void syncNow()

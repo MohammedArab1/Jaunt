@@ -7,6 +7,7 @@ export interface ImportResult {
   trips: number
   activities: number
   packingItems: number
+  ideas: number
   attachments: number
 }
 
@@ -18,7 +19,7 @@ export async function importGuestProfileIntoAccount(
 
   const result = await db.transaction(
     'rw',
-    [db.profiles, db.trips, db.activities, db.packingItems, db.attachments, db.files],
+    [db.profiles, db.trips, db.activities, db.packingItems, db.tripIdeas, db.attachments, db.files],
     async () => {
       const guest = await db.profiles.get(guestProfileId)
       const account = await db.profiles.get(accountUserId)
@@ -28,6 +29,7 @@ export async function importGuestProfileIntoAccount(
       const guestTrips = await db.trips.where('profileId').equals(guestProfileId).toArray()
       const guestActivities = await db.activities.where('profileId').equals(guestProfileId).toArray()
       const guestPackingItems = await db.packingItems.where('profileId').equals(guestProfileId).toArray()
+      const guestIdeas = await db.tripIdeas.where('profileId').equals(guestProfileId).toArray()
       const attachments = await db.attachments.where('profileId').equals(guestProfileId).toArray()
 
       const tripIdMap = new Map<string, string>()
@@ -78,6 +80,23 @@ export async function importGuestProfileIntoAccount(
         ]
       })
 
+      const newIdeas = guestIdeas.flatMap((idea) => {
+        const tripId = tripIdMap.get(idea.tripId)
+        if (!tripId) return []
+        return [
+          {
+            ...idea,
+            id: newId(),
+            profileId: accountUserId,
+            tripId,
+            activityId: idea.activityId ? activityIdMap.get(idea.activityId) : undefined,
+            createdAt: idea.createdAt,
+            updatedAt: now,
+            dirty: true,
+          },
+        ]
+      })
+
       const newAttachments: Array<{ attachment: Attachment; blob: Blob }> = []
 
       for (const attachment of attachments) {
@@ -104,6 +123,7 @@ export async function importGuestProfileIntoAccount(
       if (newTrips.length) await db.trips.bulkPut(newTrips)
       if (newActivities.length) await db.activities.bulkPut(newActivities)
       if (newPackingItems.length) await db.packingItems.bulkPut(newPackingItems)
+      if (newIdeas.length) await db.tripIdeas.bulkPut(newIdeas)
 
       for (const item of newAttachments) {
         await db.attachments.put(item.attachment)
@@ -114,6 +134,7 @@ export async function importGuestProfileIntoAccount(
         trips: newTrips.length,
         activities: newActivities.length,
         packingItems: newPackingItems.length,
+        ideas: newIdeas.length,
         attachments: newAttachments.length,
       }
     },

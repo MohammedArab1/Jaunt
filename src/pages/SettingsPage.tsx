@@ -158,8 +158,10 @@ function GuestSettingsPage() {
       setPendingRestore(null)
       const packingCount = backup.packingItems?.length ?? 0
       const packingLabel = packingCount > 0 ? `, ${pluralize(packingCount, 'packing item')}` : ''
+      const ideaCount = backup.tripIdeas?.length ?? 0
+      const ideaLabel = ideaCount > 0 ? `, ${pluralize(ideaCount, 'idea')}` : ''
       toast(
-        `Backup restored — ${pluralize(backup.profiles.length, 'profile')}, ${pluralize(backup.activities.length, 'plan')}${packingLabel}.`,
+        `Backup restored — ${pluralize(backup.profiles.length, 'profile')}, ${pluralize(backup.activities.length, 'plan')}${packingLabel}${ideaLabel}.`,
         'success',
         5000,
       )

@@ -11,7 +11,9 @@ import type {
   SyncPackingItem,
   SyncRequest,
   SyncTrip,
+  SyncTripIdea,
   Trip,
+  TripIdea,
   TripTraveler,
 } from '@/types'
 
@@ -93,6 +95,23 @@ function toSyncPackingItem(item: PackingItem): SyncPackingItem {
   }
 }
 
+function toSyncTripIdea(idea: TripIdea): SyncTripIdea {
+  return {
+    id: idea.id,
+    tripId: idea.tripId,
+    destinationId: idea.destinationId,
+    name: idea.name,
+    type: idea.type,
+    location: idea.location,
+    url: safeExternalUrl(idea.url),
+    notes: idea.notes,
+    activityId: idea.activityId,
+    sortOrder: idea.sortOrder,
+    createdAt: idea.createdAt,
+    updatedAt: idea.updatedAt,
+  }
+}
+
 function toSyncAttachment(attachment: Attachment): SyncAttachment {
   return {
     id: attachment.id,
@@ -168,6 +187,25 @@ function toLocalPackingItem(item: SyncPackingItem, profileId: string): PackingIt
   }
 }
 
+function toLocalTripIdea(idea: SyncTripIdea, profileId: string): TripIdea {
+  return {
+    id: idea.id,
+    profileId,
+    tripId: idea.tripId,
+    destinationId: optional(idea.destinationId),
+    name: idea.name,
+    type: idea.type,
+    location: optional(idea.location),
+    url: safeExternalUrl(idea.url),
+    notes: optional(idea.notes),
+    activityId: optional(idea.activityId),
+    sortOrder: idea.sortOrder,
+    createdAt: idea.createdAt,
+    updatedAt: idea.updatedAt,
+    dirty: false,
+  }
+}
+
 function toLocalAttachment(
   attachment: SyncAttachment,
   profileId: string,
@@ -219,6 +257,7 @@ async function applyRemoteDeletion(userId: string, deletion: SyncDeletion): Prom
     }
 
     await db.packingItems.where('tripId').equals(deletion.id).delete()
+    await db.tripIdeas.where('tripId').equals(deletion.id).delete()
     await db.weatherCache.where('tripId').equals(deletion.id).delete()
     await db.trips.delete(deletion.id)
   } else if (deletion.entity === 'activity') {
@@ -228,8 +267,19 @@ async function applyRemoteDeletion(userId: string, deletion: SyncDeletion): Prom
       await db.attachments.bulkDelete(attachments.map((attachment) => attachment.id))
     }
     await db.activities.delete(deletion.id)
+    // The plan is gone, so any idea pointing at it goes back to the pool.
+    await db.tripIdeas
+      .where('activityId')
+      .equals(deletion.id)
+      .modify((idea) => {
+        idea.activityId = undefined
+        idea.dirty = true
+        idea.updatedAt = Date.now()
+      })
   } else if (deletion.entity === 'packing') {
     await db.packingItems.delete(deletion.id)
+  } else if (deletion.entity === 'idea') {
+    await db.tripIdeas.delete(deletion.id)
   } else {
     await db.attachments.delete(deletion.id)
     await db.files.delete(deletion.id)
@@ -319,11 +369,12 @@ export async function runSync(userId: string): Promise<SyncResult> {
 
   const state = await db.syncMeta.get(syncStateKey(userId))
 
-  const [dirtyTrips, dirtyActivities, dirtyPackingItems, dirtyAttachments, pendingDeletions] =
+  const [dirtyTrips, dirtyActivities, dirtyPackingItems, dirtyIdeas, dirtyAttachments, pendingDeletions] =
     await Promise.all([
       db.trips.where('profileId').equals(userId).filter((trip) => Boolean(trip.dirty)).toArray(),
       db.activities.where('profileId').equals(userId).filter((activity) => Boolean(activity.dirty)).toArray(),
       db.packingItems.where('profileId').equals(userId).filter((item) => Boolean(item.dirty)).toArray(),
+      db.tripIdeas.where('profileId').equals(userId).filter((idea) => Boolean(idea.dirty)).toArray(),
       db.attachments.where('profileId').equals(userId).filter((attachment) => Boolean(attachment.dirty)).toArray(),
       db.deletions.where('profileId').equals(userId).toArray(),
     ])
@@ -333,6 +384,7 @@ export async function runSync(userId: string): Promise<SyncResult> {
     trips: dirtyTrips.map(toSyncTrip),
     activities: dirtyActivities.map(toSyncActivity),
     packingItems: dirtyPackingItems.map(toSyncPackingItem),
+    tripIdeas: dirtyIdeas.map(toSyncTripIdea),
     attachments: dirtyAttachments.map(toSyncAttachment),
     deletions: pendingDeletions.map((deletion) => ({
       entity: deletion.entity,
@@ -350,6 +402,7 @@ export async function runSync(userId: string): Promise<SyncResult> {
   const pushedTrips = new Map(dirtyTrips.map((trip) => [trip.id, trip.updatedAt]))
   const pushedActivities = new Map(dirtyActivities.map((activity) => [activity.id, activity.updatedAt]))
   const pushedPackingItems = new Map(dirtyPackingItems.map((item) => [item.id, item.updatedAt]))
+  const pushedIdeas = new Map(dirtyIdeas.map((idea) => [idea.id, idea.updatedAt]))
   const pushedAttachments = new Map(dirtyAttachments.map((attachment) => [attachment.id, attachment.updatedAt]))
   const includedDeletionIds = pendingDeletions
     .map((deletion) => deletion.id)
@@ -364,6 +417,7 @@ export async function runSync(userId: string): Promise<SyncResult> {
       db.trips,
       db.activities,
       db.packingItems,
+      db.tripIdeas,
       db.attachments,
       db.files,
       db.weatherCache,
@@ -430,6 +484,18 @@ export async function runSync(userId: string): Promise<SyncResult> {
         await db.packingItems.put(toLocalPackingItem(item, userId))
       }
 
+      for (const idea of response.tripIdeas ?? []) {
+        if (pendingKeys.has(`idea:${idea.id}`)) continue
+        const local = await db.tripIdeas.get(idea.id)
+        if (local?.dirty) {
+          if (pushedIdeas.get(idea.id) === local.updatedAt) {
+            await db.tripIdeas.put(toLocalTripIdea(idea, userId))
+          }
+          continue
+        }
+        await db.tripIdeas.put(toLocalTripIdea(idea, userId))
+      }
+
       for (const attachment of response.attachments) {
         if (pendingKeys.has(`attachment:${attachment.id}`)) continue
         const local = await db.attachments.get(attachment.id)
@@ -459,6 +525,10 @@ export async function runSync(userId: string): Promise<SyncResult> {
       for (const [id, updatedAt] of pushedPackingItems) {
         const local = await db.packingItems.get(id)
         if (local?.dirty && local.updatedAt === updatedAt) await db.packingItems.update(id, { dirty: false })
+      }
+      for (const [id, updatedAt] of pushedIdeas) {
+        const local = await db.tripIdeas.get(id)
+        if (local?.dirty && local.updatedAt === updatedAt) await db.tripIdeas.update(id, { dirty: false })
       }
       for (const [id, updatedAt] of pushedAttachments) {
         const local = await db.attachments.get(id)
@@ -490,12 +560,14 @@ export async function runSync(userId: string): Promise<SyncResult> {
       dirtyTrips.length +
       dirtyActivities.length +
       dirtyPackingItems.length +
+      dirtyIdeas.length +
       dirtyAttachments.length +
       pendingDeletions.length,
     pulled:
       response.trips.length +
       response.activities.length +
       response.packingItems.length +
+      (response.tripIdeas?.length ?? 0) +
       response.attachments.length +
       response.deletions.length,
     uploaded,

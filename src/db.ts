@@ -8,6 +8,7 @@ import type {
   Profile,
   SyncState,
   Trip,
+  TripIdea,
   WeatherCacheRecord,
 } from '@/types'
 
@@ -16,6 +17,7 @@ class JauntDB extends Dexie {
   trips!: Table<Trip, string>
   activities!: Table<Activity, string>
   packingItems!: Table<PackingItem, string>
+  tripIdeas!: Table<TripIdea, string>
   attachments!: Table<Attachment, string>
   files!: Table<FileRecord, string>
   weatherCache!: Table<WeatherCacheRecord, string>
@@ -79,6 +81,19 @@ class JauntDB extends Dexie {
       trips: 'id, profileId, startDate, endDate',
       activities: 'id, profileId, tripId, date, completed, [profileId+date], [profileId+tripId]',
       packingItems: 'id, profileId, tripId, ownerUserId, [profileId+tripId]',
+      attachments: 'id, activityId, profileId, [profileId+activityId]',
+      files: 'id',
+      weatherCache: 'key, profileId, tripId',
+      deletions: '++id, profileId, entity, entityId',
+      syncMeta: 'key',
+    })
+
+    this.version(6).stores({
+      profiles: 'id, createdAt, kind',
+      trips: 'id, profileId, startDate, endDate',
+      activities: 'id, profileId, tripId, date, completed, [profileId+date], [profileId+tripId]',
+      packingItems: 'id, profileId, tripId, ownerUserId, [profileId+tripId]',
+      tripIdeas: 'id, profileId, tripId, activityId, [profileId+tripId]',
       attachments: 'id, activityId, profileId, [profileId+activityId]',
       files: 'id',
       weatherCache: 'key, profileId, tripId',

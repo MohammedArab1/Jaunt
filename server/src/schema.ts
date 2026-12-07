@@ -158,6 +158,34 @@ CREATE INDEX IF NOT EXISTS packing_items_trip_idx ON packing_items(trip_id);
 CREATE INDEX IF NOT EXISTS packing_items_trip_owner_idx ON packing_items(trip_id, owner_user_id);
 CREATE INDEX IF NOT EXISTS packing_items_trip_revision_idx ON packing_items(trip_id, revision);
 
+-- Ideas belong to the trip, not to a day. activity_id is set once an idea has
+-- been promoted to a plan; it is cleared when that plan is deleted.
+CREATE TABLE IF NOT EXISTS trip_ideas (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id text NOT NULL,
+  trip_id text NOT NULL,
+  destination_id text,
+  name text NOT NULL,
+  type text NOT NULL DEFAULT 'other'
+    CHECK (type IN ('flight', 'lodging', 'food', 'experience', 'transport', 'event', 'shopping', 'other')),
+  location text,
+  url text,
+  notes text,
+  activity_id text,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at bigint NOT NULL,
+  updated_at bigint NOT NULL,
+  revision bigint NOT NULL DEFAULT nextval('sync_revision_seq'),
+  PRIMARY KEY (user_id, id),
+  FOREIGN KEY (user_id, trip_id) REFERENCES trips(user_id, id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS trip_ideas_global_id_idx ON trip_ideas(id);
+CREATE INDEX IF NOT EXISTS trip_ideas_user_revision_idx ON trip_ideas(user_id, revision);
+CREATE INDEX IF NOT EXISTS trip_ideas_trip_idx ON trip_ideas(trip_id);
+CREATE INDEX IF NOT EXISTS trip_ideas_trip_revision_idx ON trip_ideas(trip_id, revision);
+CREATE INDEX IF NOT EXISTS trip_ideas_activity_idx ON trip_ideas(activity_id);
+
 CREATE TABLE IF NOT EXISTS trip_members (
   trip_id text NOT NULL,
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -197,7 +225,7 @@ CREATE TABLE IF NOT EXISTS attachment_files (
 
 CREATE TABLE IF NOT EXISTS tombstones (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  entity_type text NOT NULL CHECK (entity_type IN ('trip', 'activity', 'attachment', 'packing')),
+  entity_type text NOT NULL CHECK (entity_type IN ('trip', 'activity', 'attachment', 'packing', 'idea')),
   entity_id text NOT NULL,
   deleted_at bigint NOT NULL,
   revision bigint NOT NULL,
@@ -205,8 +233,8 @@ CREATE TABLE IF NOT EXISTS tombstones (
 );
 CREATE INDEX IF NOT EXISTS tombstones_user_revision_idx ON tombstones(user_id, revision);
 
--- Older databases created the tombstone table before packing items existed.
+-- Older databases created the tombstone table before packing items and ideas existed.
 ALTER TABLE tombstones DROP CONSTRAINT IF EXISTS tombstones_entity_type_check;
 ALTER TABLE tombstones ADD CONSTRAINT tombstones_entity_type_check
-  CHECK (entity_type IN ('trip', 'activity', 'attachment', 'packing'));
+  CHECK (entity_type IN ('trip', 'activity', 'attachment', 'packing', 'idea'));
 `

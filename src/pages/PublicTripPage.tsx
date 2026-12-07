@@ -5,14 +5,15 @@ import {
   CalendarDays,
   Check,
   Clock,
+  Lightbulb,
   ListChecks,
   Loader2,
   MapPin,
   ShieldCheck,
 } from 'lucide-react'
 import { ApiError, api, isNetworkError } from '@/lib/api'
-import type { PublicTripActivity, PublicTripPayload } from '@/types'
-import { activityMeta } from '@/lib/activityMeta'
+import type { PublicTripActivity, PublicTripIdea, PublicTripPayload } from '@/types'
+import { ACTIVITY_TYPE_ORDER, activityMeta } from '@/lib/activityMeta'
 import {
   activityDateRangeLabel,
   activityEndDate,
@@ -105,6 +106,14 @@ export function PublicTripPage({ token }: PublicTripPageProps) {
             a.createdAt - b.createdAt,
         ),
     }))
+  }, [payload])
+
+  const ideaGroups = useMemo(() => {
+    const ideas = payload?.ideas ?? []
+    return ACTIVITY_TYPE_ORDER.map((type) => ({
+      type,
+      ideas: ideas.filter((idea) => idea.type === type),
+    })).filter((group) => group.ideas.length > 0)
   }, [payload])
 
   if (loading) {
@@ -265,6 +274,52 @@ export function PublicTripPage({ token }: PublicTripPageProps) {
           ))}
         </div>
 
+        {ideaGroups.length > 0 ? (
+          <section className="mt-10">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="eyebrow">No day yet</p>
+                <p className="mt-1 font-display text-2xl font-extrabold tracking-[-0.03em] text-fg">
+                  Ideas
+                </p>
+              </div>
+              <p className="text-[10px] font-bold text-muted/50">
+                {pluralize(payload.ideas.length, 'idea')}
+              </p>
+            </div>
+
+            <div className="mt-4 space-y-5">
+              {ideaGroups.map((group) => {
+                const meta = activityMeta(group.type)
+                const Icon = meta.icon
+                return (
+                  <div key={group.type}>
+                    <div className="mb-2 flex items-center gap-2">
+                      <span
+                        className="type-color-text grid h-7 w-7 place-items-center rounded-xl border border-fg/[0.08]"
+                        style={{
+                          ...cssVars({ '--type-color': meta.color }),
+                          backgroundColor: hexAlpha(meta.color, 0.14),
+                        }}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <h3 className="font-display text-lg font-extrabold tracking-[-0.02em] text-fg">
+                        {meta.label}
+                      </h3>
+                    </div>
+                    <div className="space-y-2">
+                      {group.ideas.map((idea) => (
+                        <PublicIdeaCard key={idea.id} idea={idea} />
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
         <footer className="mt-12 border-t border-fg/[0.06] pt-6 text-center">
           <Link to="/" className="inline-flex rounded-xl" aria-label="Open Jaunt">
             <Wordmark markSize={24} />
@@ -281,6 +336,34 @@ export function PublicTripPage({ token }: PublicTripPageProps) {
             Plan your own trip
           </Link>
         </footer>
+      </div>
+    </div>
+  )
+}
+
+function PublicIdeaCard({ idea }: { idea: PublicTripIdea }) {
+  return (
+    <div className="flex items-start gap-3 rounded-[22px] border border-fg/[0.07] bg-fg/[0.03] p-3.5">
+      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-fg/[0.08] bg-fg/[0.04] text-muted">
+        <Lightbulb className="h-4 w-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <p className="break-words font-display text-lg font-extrabold leading-tight tracking-[-0.02em] text-fg">
+            {idea.name}
+          </p>
+          {idea.planned ? (
+            <span className="chip shrink-0 bg-mint/15 text-mint">
+              <Check className="h-3 w-3" /> Planned
+            </span>
+          ) : null}
+        </div>
+        {idea.location ? (
+          <p className="mt-1.5 flex min-w-0 items-center gap-1 text-[11px] font-bold text-muted">
+            <MapPin className="h-3 w-3 shrink-0" />
+            <span className="break-words">{idea.location}</span>
+          </p>
+        ) : null}
       </div>
     </div>
   )

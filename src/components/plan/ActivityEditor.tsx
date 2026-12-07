@@ -57,17 +57,18 @@ interface ActivityEditorProps {
   activity?: Activity
   defaults?: ActivityDefaults
   onClose: () => void
+  onSaved?: (activity: Activity) => void
   returnFocusTo?: HTMLElement | null
 }
 
 type TimingMode = 'time' | 'slot' | 'anytime'
 
-export function ActivityEditor({ activity, defaults, onClose, returnFocusTo }: ActivityEditorProps) {
+export function ActivityEditor({ activity, defaults, onClose, onSaved, returnFocusTo }: ActivityEditorProps) {
   const { profile } = useProfile()
   const profileId = profile?.id ?? ''
   const { toast } = useToast()
 
-  const [name, setName] = useState(activity?.name ?? '')
+  const [name, setName] = useState(activity?.name ?? defaults?.name ?? '')
   const [type, setType] = useState<ActivityType>(activity?.type ?? defaults?.type ?? 'experience')
   const [date, setDate] = useState(activity?.date ?? defaults?.date ?? todayKey())
   const [endDate, setEndDate] = useState(activity?.endDate ?? '')
@@ -79,12 +80,12 @@ export function ActivityEditor({ activity, defaults, onClose, returnFocusTo }: A
   const [timing, setTiming] = useState<TimingMode>(
     activity?.timeSlot ? 'slot' : activity?.startTime || activity?.endTime ? 'time' : 'anytime',
   )
-  const [location, setLocation] = useState(activity?.location ?? '')
-  const [destinationId, setDestinationId] = useState(activity?.destinationId ?? '')
+  const [location, setLocation] = useState(activity?.location ?? defaults?.location ?? '')
+  const [destinationId, setDestinationId] = useState(activity?.destinationId ?? defaults?.destinationId ?? '')
   const [tripId, setTripId] = useState(activity?.tripId ?? defaults?.tripId ?? '')
   const [confirmation, setConfirmation] = useState(activity?.confirmation ?? '')
-  const [url, setUrl] = useState(activity?.url ?? '')
-  const [notes, setNotes] = useState(activity?.notes ?? '')
+  const [url, setUrl] = useState(activity?.url ?? defaults?.url ?? '')
+  const [notes, setNotes] = useState(activity?.notes ?? defaults?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -299,6 +300,7 @@ export function ActivityEditor({ activity, defaults, onClose, returnFocusTo }: A
       }
 
       toast(activity ? 'Plan updated.' : 'Plan added to your day.', 'success')
+      onSaved?.(record)
       onClose()
     } catch (cause) {
       setError(getErrorMessage(cause))
