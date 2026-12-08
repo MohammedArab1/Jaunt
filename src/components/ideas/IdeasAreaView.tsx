@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { CalendarPlus, MapPin, Plus } from 'lucide-react'
+import { CalendarPlus, ChevronRight, MapPin, Plus, Sparkles } from 'lucide-react'
 import type { Trip, TripIdea } from '@/types'
 import { activityMeta } from '@/lib/activityMeta'
 import { areaWalkLabel, groupIdeasByArea, type IdeaArea } from '@/lib/areas'
@@ -10,6 +10,7 @@ interface IdeasAreaViewProps {
   ideas: TripIdea[]
   onEditIdea: (idea: TripIdea) => void
   onPlanArea: (area: IdeaArea) => void
+  onOpenPlan: () => void
 }
 
 function TypeIcons({ ideas }: { ideas: TripIdea[] }) {
@@ -138,7 +139,13 @@ function IdeaPromptRow({
   )
 }
 
-export function IdeasAreaView({ trip, ideas, onEditIdea, onPlanArea }: IdeasAreaViewProps) {
+export function IdeasAreaView({
+  trip,
+  ideas,
+  onEditIdea,
+  onPlanArea,
+  onOpenPlan,
+}: IdeasAreaViewProps) {
   const groups = useMemo(() => groupIdeasByArea(trip, ideas), [ideas, trip])
 
   if (ideas.length === 0) {
@@ -159,6 +166,25 @@ export function IdeasAreaView({ trip, ideas, onEditIdea, onPlanArea }: IdeasArea
 
   return (
     <div className="mt-6 space-y-5">
+      <button
+        type="button"
+        onClick={onOpenPlan}
+        className="group flex w-full items-center gap-3 rounded-[24px] border border-coral/20 bg-[linear-gradient(135deg,rgba(255,107,74,0.1),rgba(255,255,255,0.015))] p-4 text-left transition hover:border-coral/35 hover:bg-coral/[0.07]"
+      >
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-coral/20 bg-coral/10 text-coral">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-base font-extrabold tracking-[-0.02em] text-fg">
+            Open the plan board
+          </span>
+          <span className="mt-0.5 block text-[10px] font-semibold leading-relaxed text-muted">
+            See your areas on a map and let Jaunt draft the days.
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
+      </button>
+
       {groups.areas.length === 0 ? (
         <div className="rounded-[26px] border border-dashed border-fg/12 p-5 text-center">
           <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-fg/10 bg-fg/[0.03] text-muted">

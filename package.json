@@ -4,7 +4,7 @@
   "version": "1.2.0",
   "type": "module",
   "license": "AGPL-3.0-or-later",
-  "description": "Jaunt \u2014 a local-first day and trip planner.",
+  "description": "Jaunt — a local-first day and trip planner.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -28,6 +28,7 @@
     "date-fns": "^4.4.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.544.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
@@ -37,6 +38,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

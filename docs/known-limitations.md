@@ -19,6 +19,8 @@
 - **Ideas hold no files and are not dragged onto days.** An idea carries a name, type, place, link, and notes; photos and PDFs attach to a plan once the idea has a day. Promoting an idea is a tap that opens the plan editor, not a drag.
 - **Area grouping needs pinned places.** Place search runs through the server and needs a connection. A typed address without a selected search result stays as text and cannot be grouped by proximity. Pinned coordinates are cached and work offline afterwards.
 - **Place search uses Photon and OpenStreetMap.** The default server points at the public Photon instance; self-hosters can set `PLACE_SEARCH_URL` to their own endpoint. Queries include the typed place and, when available, the city coordinates used as a search bias.
+- **Map tiles need a connection.** The planning map loads raster tiles directly from OpenStreetMap, so the tile provider sees the user’s IP and the map area being viewed. Areas, drafts, and day lists still work offline; only the basemap is missing.
+- **Auto-draft is a planning heuristic.** It uses straight-line walking distances, city dates, existing plan load, and a simple pace cap. It does not know opening hours, real travel times, or reservations, so review the ghost plans before applying them.
 - **Theme settings are per browser.** They do not sync between devices or accounts.
 - **Guest data is local to one browser.** Use backup/restore or import into an account to move it.
 - **Signing out clears the offline account cache.** Sync first if changes have not gone up.

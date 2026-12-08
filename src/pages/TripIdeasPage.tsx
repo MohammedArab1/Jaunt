@@ -488,6 +488,7 @@ export function TripIdeasPage() {
           ideas={unplannedIdeas}
           onEditIdea={setEditing}
           onPlanArea={setPlanningArea}
+          onOpenPlan={() => navigate(`/trips/${trip.id}/plan`)}
         />
       ) : groups.length === 0 ? (
         <div className="mt-6 rounded-[26px] border border-fg/[0.08] bg-fg/[0.025] p-6 text-center">

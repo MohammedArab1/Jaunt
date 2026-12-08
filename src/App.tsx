@@ -14,6 +14,7 @@ import { SearchPage } from '@/pages/SearchPage'
 import { TripsPage } from '@/pages/TripsPage'
 import { TripDetailPage } from '@/pages/TripDetailPage'
 import { TripIdeasPage } from '@/pages/TripIdeasPage'
+import { TripPlanPage } from '@/pages/TripPlanPage'
 import { PackingListPage } from '@/pages/PackingListPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { PublicTripPage } from '@/pages/PublicTripPage'
@@ -30,6 +31,7 @@ function AppRoutes() {
           <Route path="trips" element={<TripsPage />} />
           <Route path="trips/:tripId" element={<TripDetailPage />} />
           <Route path="trips/:tripId/ideas" element={<TripIdeasPage />} />
+          <Route path="trips/:tripId/plan" element={<TripPlanPage />} />
           <Route path="trips/:tripId/packing" element={<PackingListPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

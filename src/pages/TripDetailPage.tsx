@@ -30,6 +30,7 @@ import {
   Plus,
   Search,
   Share2,
+  Sparkles,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -612,6 +613,28 @@ export function TripDetailPage() {
               : ideaPlanned === 0
                 ? 'None of them have a day yet'
                 : `${ideaPlanned} of ${pluralize(ideaTotal, 'idea')} planned`}
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
+      </Link>
+
+      <Link
+        to={`/trips/${trip.id}/plan`}
+        aria-label={`Plan the days for ${trip.name}`}
+        className="group mt-3 flex items-center gap-3.5 rounded-[26px] border border-coral/20 bg-[linear-gradient(135deg,rgba(255,107,74,0.09),rgba(255,255,255,0.015))] p-4 transition hover:border-coral/35 hover:bg-coral/[0.07]"
+      >
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-coral/20 bg-coral/10 text-coral">
+          <Sparkles className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="font-display text-base font-extrabold tracking-[-0.02em] text-fg">
+              Plan the days
+            </span>
+            <span className="text-[10px] font-extrabold text-coral">Draft</span>
+          </span>
+          <span className="mt-0.5 block text-[11px] font-semibold text-muted">
+            See nearby ideas on a map and draft a balanced itinerary
           </span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />

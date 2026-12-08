@@ -559,6 +559,83 @@ export async function linkIdeaToActivity(ideaId: string, activityId: string): Pr
   emitLocalChange()
 }
 
+export interface PlanDayAssignment {
+  date: string
+  destinationId?: string
+  ideas: TripIdea[]
+}
+
+export async function planIdeaAssignments(input: {
+  profileId: string
+  tripId: string
+  assignments: PlanDayAssignment[]
+}): Promise<Activity[]> {
+  const now = Date.now()
+  const created: Activity[] = []
+
+  await db.transaction('rw', [db.activities, db.tripIdeas], async () => {
+    const dayOrders = new Map<string, number>()
+    const seenIdeas = new Set<string>()
+
+    for (const assignment of input.assignments) {
+      let sortOrder = dayOrders.get(assignment.date)
+      if (sortOrder === undefined) {
+        const siblings = await db.activities
+          .where('[profileId+date]')
+          .equals([input.profileId, assignment.date])
+          .toArray()
+        sortOrder =
+          siblings.reduce((highest, activity) => Math.max(highest, activity.sortOrder), -1) + 1
+      }
+
+      for (const idea of assignment.ideas) {
+        if (seenIdeas.has(idea.id)) continue
+        seenIdeas.add(idea.id)
+
+        const current = await db.tripIdeas.get(idea.id)
+        if (!current || current.activityId || current.tripId !== input.tripId) continue
+        const destinationId = current.destinationId ?? assignment.destinationId
+
+        const activity: Activity = {
+          id: newId(),
+          profileId: input.profileId,
+          tripId: input.tripId,
+          destinationId,
+          name: current.name,
+          date: assignment.date,
+          location: current.location,
+          latitude: current.latitude,
+          longitude: current.longitude,
+          placeId: current.placeId,
+          type: current.type,
+          notes: current.notes,
+          url: current.url,
+          completed: false,
+          sortOrder,
+          createdAt: now,
+          updatedAt: now,
+          dirty: true,
+        }
+
+        await db.activities.add(activity)
+        await db.tripIdeas.update(current.id, {
+          activityId: activity.id,
+          destinationId,
+          dirty: true,
+          updatedAt: now,
+        })
+        created.push(activity)
+        sortOrder += 1
+      }
+
+      dayOrders.set(assignment.date, sortOrder)
+    }
+  })
+
+  if (created.length > 0) emitLocalChange()
+  return created
+}
+
 export async function planIdeasOnDay(input: {
   profileId: string
   tripId: string
@@ -566,56 +643,11 @@ export async function planIdeasOnDay(input: {
   destinationId?: string
   ideas: TripIdea[]
 }): Promise<Activity[]> {
-  const now = Date.now()
-  const created: Activity[] = []
-
-  await db.transaction('rw', [db.activities, db.tripIdeas], async () => {
-    const siblings = await db.activities
-      .where('[profileId+date]')
-      .equals([input.profileId, input.date])
-      .toArray()
-    let sortOrder = siblings.reduce((highest, activity) => Math.max(highest, activity.sortOrder), -1) + 1
-
-    for (const idea of input.ideas) {
-      const current = await db.tripIdeas.get(idea.id)
-      if (!current || current.activityId || current.tripId !== input.tripId) continue
-      const destinationId = current.destinationId ?? input.destinationId
-
-      const activity: Activity = {
-        id: newId(),
-        profileId: input.profileId,
-        tripId: input.tripId,
-        destinationId,
-        name: current.name,
-        date: input.date,
-        location: current.location,
-        latitude: current.latitude,
-        longitude: current.longitude,
-        placeId: current.placeId,
-        type: current.type,
-        notes: current.notes,
-        url: current.url,
-        completed: false,
-        sortOrder,
-        createdAt: now,
-        updatedAt: now,
-        dirty: true,
-      }
-
-      await db.activities.add(activity)
-      await db.tripIdeas.update(current.id, {
-        activityId: activity.id,
-        destinationId,
-        dirty: true,
-        updatedAt: now,
-      })
-      created.push(activity)
-      sortOrder += 1
-    }
+  return planIdeaAssignments({
+    profileId: input.profileId,
+    tripId: input.tripId,
+    assignments: [{ date: input.date, destinationId: input.destinationId, ideas: input.ideas }],
   })
-
-  if (created.length > 0) emitLocalChange()
-  return created
 }
 
 export async function deleteTripIdea(id: string): Promise<void> {
