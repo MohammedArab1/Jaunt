@@ -58,11 +58,19 @@ const destinationSchema = z.object({
   timezone: z.string().max(100).nullish(),
 })
 
+const legSchema = z.object({
+  id: z.string().min(1).max(100),
+  destinationId: z.string().min(1).max(100),
+  startDate: dateString,
+  endDate: dateString,
+})
+
 const tripSchema = z.object({
   id: z.string().min(1).max(100),
   name: z.string().min(1).max(200),
   destination: z.string().max(300).nullish(),
   destinations: z.array(destinationSchema).max(10).nullish(),
+  legs: z.array(legSchema).max(30).nullish(),
   startDate: dateString,
   endDate: dateString,
   color: z.string().min(1).max(50),
@@ -169,13 +177,14 @@ async function upsertTrip(
 ): Promise<void> {
   await client.query(
     `INSERT INTO trips
-       (user_id, id, name, destination, destinations, start_date, end_date, color, emoji, notes,
-        created_at, updated_at, revision)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, nextval('sync_revision_seq'))
+       (user_id, id, name, destination, destinations, legs, start_date, end_date, color, emoji,
+        notes, created_at, updated_at, revision)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12, $13, nextval('sync_revision_seq'))
      ON CONFLICT (user_id, id) DO UPDATE SET
        name = EXCLUDED.name,
        destination = EXCLUDED.destination,
        destinations = COALESCE(EXCLUDED.destinations, trips.destinations),
+       legs = COALESCE(EXCLUDED.legs, trips.legs),
        start_date = EXCLUDED.start_date,
        end_date = EXCLUDED.end_date,
        color = EXCLUDED.color,
@@ -190,6 +199,7 @@ async function upsertTrip(
       trip.name,
       trip.destination ?? null,
       trip.destinations ? JSON.stringify(trip.destinations) : null,
+      trip.legs ? JSON.stringify(trip.legs) : null,
       trip.startDate,
       trip.endDate,
       trip.color,
@@ -198,6 +208,26 @@ async function upsertTrip(
       trip.createdAt,
       trip.updatedAt,
     ],
+  )
+}
+
+/**
+ * Members can edit city dates, but nothing else about the trip shell. Updating
+ * only this column means a stale member copy cannot overwrite the trip name,
+ * dates, destinations, or notes.
+ */
+async function updateTripLegs(
+  client: PoolClient,
+  ownerId: string,
+  trip: SyncRequest['trips'][number],
+): Promise<void> {
+  // null means “not provided” (for older clients); [] explicitly clears.
+  if (trip.legs == null) return
+  await client.query(
+    `UPDATE trips
+     SET legs = $3::jsonb, updated_at = $4, revision = nextval('sync_revision_seq')
+     WHERE user_id = $1 AND id = $2`,
+    [ownerId, trip.id, trip.legs ? JSON.stringify(trip.legs) : null, trip.updatedAt],
   )
 }
 
@@ -383,9 +413,11 @@ async function pushTrips(client: PoolClient, userId: string, trips: SyncRequest[
       continue
     }
 
-    // Shared trips are owned by someone else. Members can edit plans, but trip details stay owner-only.
+    // Shared trips are owned by someone else. Members can edit plans and the
+    // city dates, but the rest of the trip details stay owner-only.
     const access = await getTripAccess(client, userId, trip.id)
     if (!access) continue
+    await updateTripLegs(client, ownerId, trip)
   }
 }
 
@@ -675,8 +707,9 @@ router.post(
       await applyDeletions(client, userId, input.deletions)
 
       const tripsResult = await client.query(
-        `SELECT t.id, t.name, t.destination, t.destinations, t.start_date::text AS start_date,
-                t.end_date::text AS end_date, t.color, t.emoji, t.notes, t.created_at, t.updated_at, t.revision,
+        `SELECT t.id, t.name, t.destination, t.destinations, t.legs,
+                t.start_date::text AS start_date, t.end_date::text AS end_date, t.color, t.emoji,
+                t.notes, t.created_at, t.updated_at, t.revision,
                 CASE WHEN t.user_id = $1 THEN 'owner' ELSE 'member' END AS role,
                 (SELECT COUNT(*)::int FROM trip_members tm
                  WHERE tm.trip_id = t.id AND tm.status = 'accepted') AS member_count
@@ -809,6 +842,7 @@ router.post(
           name: row.name,
           destination: row.destination,
           destinations: row.destinations,
+          legs: row.legs,
           startDate: row.start_date,
           endDate: row.end_date,
           color: row.color,

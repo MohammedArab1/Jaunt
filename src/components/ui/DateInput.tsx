@@ -9,6 +9,7 @@ interface DateInputProps {
   max?: string
   required?: boolean
   className?: string
+  ariaLabel?: string
 }
 
 /**
@@ -27,6 +28,7 @@ export function DateInput({
   max,
   required,
   className,
+  ariaLabel,
 }: DateInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -42,6 +44,7 @@ export function DateInput({
       ref={inputRef}
       id={id}
       type="date"
+      aria-label={ariaLabel}
       defaultValue={value}
       min={min}
       max={max}

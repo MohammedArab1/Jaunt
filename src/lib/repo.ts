@@ -1,5 +1,14 @@
 import { db } from '@/db'
-import type { Activity, Attachment, PackingItem, Profile, Trip, TripDestination, TripIdea } from '@/types'
+import type {
+  Activity,
+  Attachment,
+  PackingItem,
+  Profile,
+  Trip,
+  TripDestination,
+  TripIdea,
+  TripLeg,
+} from '@/types'
 import { newId } from './id'
 import { PACKING_ESSENTIALS } from './packing'
 import {
@@ -560,6 +569,7 @@ export async function createTrip(input: {
   name: string
   destination?: string
   destinations?: TripDestination[]
+  legs?: TripLeg[]
   startDate: string
   endDate: string
   color: string
@@ -573,6 +583,7 @@ export async function createTrip(input: {
     name: input.name,
     destination: input.destination,
     destinations: input.destinations,
+    legs: input.legs,
     startDate: input.startDate,
     endDate: input.endDate,
     color: input.color,
@@ -591,6 +602,17 @@ export async function createTrip(input: {
 
 export async function updateTrip(trip: Trip): Promise<void> {
   await db.trips.put({ ...trip, dirty: true, updatedAt: Date.now() })
+  emitLocalChange()
+}
+
+/**
+ * City dates are trip content: both the owner and accepted members can edit
+ * them. The sync API only accepts this field from members.
+ */
+export async function updateTripLegs(tripId: string, legs: TripLeg[]): Promise<void> {
+  const trip = await db.trips.get(tripId)
+  if (!trip) return
+  await db.trips.put({ ...trip, legs, dirty: true, updatedAt: Date.now() })
   emitLocalChange()
 }
 

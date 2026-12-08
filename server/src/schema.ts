@@ -77,6 +77,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS trips_share_token_idx ON trips(share_token) WH
 -- Structured destinations (name, coordinates, timezone) for weather and maps.
 ALTER TABLE trips ADD COLUMN IF NOT EXISTS destinations jsonb;
 
+-- Date ranges spent in each destination. These are planning intent, not
+-- bookings, and any member of a shared trip can edit them.
+ALTER TABLE trips ADD COLUMN IF NOT EXISTS legs jsonb;
+
 CREATE TABLE IF NOT EXISTS activities (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   id text NOT NULL,

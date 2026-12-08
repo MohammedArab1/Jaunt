@@ -731,6 +731,44 @@ test('builds a trip, keeps its plans when deleted, and restores a backup', async
   await expect(page.getByRole('button', { name: 'View Trip plan' })).toBeVisible()
 })
 
+test('sets city dates, marks the changeover day, and edits them later', async ({ page }) => {
+  await onboard(page, 'Route')
+  const start = localDayKey(2)
+  const change = localDayKey(4)
+  const end = localDayKey(6)
+
+  await page.getByRole('link', { name: 'Trips' }).click()
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('Trip name').fill('Malaysia run')
+  await page.getByLabel('Destination').fill('Kuala Lumpur')
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Destination').fill('Langkawi')
+  await page.keyboard.press('Enter')
+  await page.locator('#trip-start').fill(start)
+  await page.locator('#trip-end').fill(end)
+  await page.getByLabel('Kuala Lumpur first day').fill(start)
+  await page.getByLabel('Kuala Lumpur last day').fill(change)
+  await page.getByLabel('Langkawi first day').fill(change)
+  await page.getByLabel('Langkawi last day').fill(end)
+  await page.getByRole('button', { name: 'Create trip' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Malaysia run' })).toBeVisible()
+  await expect(page.getByText("Where you'll be", { exact: true })).toBeVisible()
+  await expect(page.getByText('Travel day', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kuala Lumpur', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Langkawi', { exact: true }).first()).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('Travel day', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: "Edit where you'll be" }).click()
+  await expect(page.getByRole('heading', { name: "Where you'll be" })).toBeVisible()
+  await page.getByLabel('Langkawi first day').fill(localDayKey(5))
+  await page.getByRole('button', { name: 'Save dates' }).click()
+  await expect(page.getByText('City dates updated.')).toBeVisible()
+  await expect(page.getByText('Travel day', { exact: true })).toBeVisible()
+})
+
 test('builds a packing list, checks items off, and keeps it after reload', async ({ page }) => {
   await onboard(page, 'Packer')
   await createTrip(page, 'Packing trip', localDayKey(2), localDayKey(4))
@@ -839,6 +877,7 @@ test('edits an idea, hides planned ones, and finds ideas in search', async ({ pa
   await createTrip(page, 'Search trip', localDayKey(2), localDayKey(4))
 
   await page.getByRole('link', { name: 'Open ideas for Search trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
   await page.getByLabel('Idea').fill('Tacos')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
 

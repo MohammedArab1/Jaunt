@@ -17,7 +17,7 @@ Google-only accounts can add a password in Settings so they can also sign in wit
 Any account owner can open a trip → **People** → invite another user by email. Invitations require the other person to already have a Jaunt account; nothing is sent by email. Instead, pending invitations appear on their **Trips** page the next time they open it. They can accept or decline.
 
 - **Owners** can edit trip details, invite/remove people, and delete the trip.
-- **Members** can view the trip and add, edit, complete, reorder, or delete plans and ticket files. They cannot change trip details or manage members.
+- **Members** can view the trip and add, edit, complete, reorder, or delete plans and ticket files. They can also edit the rough city dates in **Where you’ll be**, but cannot change the trip’s name, main dates, destinations, or manage members.
 - **Ideas are shared.** Everyone on the trip can add, edit, and remove ideas, and promote them to plans.
 - **Packing lists are personal.** Everyone on the trip can select and view each other’s lists, but only the list owner can add, check off, edit, or remove items. A traveler’s list is removed if they leave or are removed from the trip.
 - Members can leave a shared trip from the People sheet.

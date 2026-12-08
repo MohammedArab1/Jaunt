@@ -292,6 +292,10 @@ test('invites another account into a shared trip and keeps packing lists persona
     await alex.getByRole('link', { name: 'Trips' }).click()
     await alex.getByRole('button', { name: 'New trip' }).click()
     await alex.getByLabel('Trip name').fill('Shared trip')
+    await alex.getByLabel('Destination').fill('Kuala Lumpur')
+    await alex.keyboard.press('Enter')
+    await alex.getByLabel('Destination').fill('Langkawi')
+    await alex.keyboard.press('Enter')
     await alex.locator('#trip-start').fill(localDayKey(2))
     await alex.locator('#trip-end').fill(localDayKey(4))
     await alex.getByRole('button', { name: 'Create trip' }).click()
@@ -321,6 +325,19 @@ test('invites another account into a shared trip and keeps packing lists persona
     await sam.getByRole('link', { name: /Shared trip/ }).click()
     await expect(sam.getByRole('heading', { name: 'Shared trip' })).toBeVisible()
     await expect(sam.getByRole('button', { name: 'Edit trip' })).toHaveCount(0)
+
+    // City dates are trip content: a member can edit them without gaining the
+    // rest of the owner-only trip shell.
+    await sam.getByRole('button', { name: "Edit where you'll be" }).click()
+    await sam.getByLabel('Kuala Lumpur first day').fill(localDayKey(2))
+    await sam.getByLabel('Kuala Lumpur last day').fill(localDayKey(3))
+    await sam.getByLabel('Langkawi first day').fill(localDayKey(3))
+    await sam.getByLabel('Langkawi last day').fill(localDayKey(4))
+    await sam.getByRole('button', { name: 'Save dates' }).click()
+    await expect(sam.getByText('City dates updated.')).toBeVisible()
+    await sam.waitForTimeout(4000)
+    await alex.reload()
+    await expect(alex.getByText('Travel day', { exact: true })).toBeVisible()
 
     await sam.locator('main').getByRole('button', { name: 'Add a plan', exact: true }).first().click()
     await sam.getByLabel('What is it?').fill('Plan from Sam')
