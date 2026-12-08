@@ -87,6 +87,9 @@ export interface Activity {
   endTime?: string
   timeSlot?: TimeSlot
   location?: string
+  latitude?: number
+  longitude?: number
+  placeId?: string
   type: ActivityType
   notes?: string
   confirmation?: string
@@ -125,6 +128,9 @@ export interface TripIdea {
   name: string
   type: ActivityType
   location?: string
+  latitude?: number
+  longitude?: number
+  placeId?: string
   url?: string
   notes?: string
   activityId?: string
@@ -202,6 +208,9 @@ export interface ActivityDefaults {
   destinationId?: string
   name?: string
   location?: string
+  latitude?: number
+  longitude?: number
+  placeId?: string
   url?: string
   notes?: string
 }
@@ -248,6 +257,9 @@ export interface SyncActivity {
   endTime?: string | null
   timeSlot?: TimeSlot | null
   location?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  placeId?: string | null
   type: ActivityType
   notes?: string | null
   confirmation?: string | null
@@ -282,6 +294,9 @@ export interface SyncTripIdea {
   name: string
   type: ActivityType
   location?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  placeId?: string | null
   url?: string | null
   notes?: string | null
   activityId?: string | null
@@ -417,6 +432,19 @@ export interface CityOption {
 
 export interface GeocodeResponse {
   results: CityOption[]
+}
+
+export interface PlaceOption {
+  id: string
+  name: string
+  address?: string
+  latitude: number
+  longitude: number
+  kind?: string
+}
+
+export interface PlaceSearchResponse {
+  results: PlaceOption[]
 }
 
 export type WeatherMode = 'forecast' | 'historical' | 'climate'

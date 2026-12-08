@@ -43,6 +43,7 @@ import { DateInput } from '@/components/ui/DateInput'
 import { TimeInput } from '@/components/ui/TimeInput'
 import type { TimeInputHandle } from '@/components/ui/TimeInput'
 import { AttachmentTile } from '@/components/attachments/AttachmentTile'
+import { PlaceCombobox, type PlaceValue } from '@/components/places/PlaceCombobox'
 
 interface StagedFile {
   key: string
@@ -80,7 +81,12 @@ export function ActivityEditor({ activity, defaults, onClose, onSaved, returnFoc
   const [timing, setTiming] = useState<TimingMode>(
     activity?.timeSlot ? 'slot' : activity?.startTime || activity?.endTime ? 'time' : 'anytime',
   )
-  const [location, setLocation] = useState(activity?.location ?? defaults?.location ?? '')
+  const [place, setPlace] = useState<PlaceValue>({
+    location: activity?.location ?? defaults?.location ?? '',
+    latitude: activity?.latitude ?? defaults?.latitude,
+    longitude: activity?.longitude ?? defaults?.longitude,
+    placeId: activity?.placeId ?? defaults?.placeId,
+  })
   const [destinationId, setDestinationId] = useState(activity?.destinationId ?? defaults?.destinationId ?? '')
   const [tripId, setTripId] = useState(activity?.tripId ?? defaults?.tripId ?? '')
   const [confirmation, setConfirmation] = useState(activity?.confirmation ?? '')
@@ -134,6 +140,9 @@ export function ActivityEditor({ activity, defaults, onClose, onSaved, returnFoc
   )
     ? destinationId
     : ''
+  const selectedDestination =
+    destinationOptions.find((destination) => destination.id === validDestinationId) ??
+    (destinationOptions.length === 1 ? destinationOptions[0] : undefined)
   const tripLocked = Boolean(
     activity && selectedTrip && (selectedTrip.role === 'member' || (selectedTrip.memberCount ?? 0) > 0),
   )
@@ -270,7 +279,10 @@ export function ActivityEditor({ activity, defaults, onClose, onSaved, returnFoc
       startTime: timing === 'time' ? startTime || undefined : undefined,
       endTime: timing === 'time' ? endTime || undefined : undefined,
       timeSlot: timing === 'slot' ? timeSlot : undefined,
-      location: location.trim() || undefined,
+      location: place.location.trim() || undefined,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      placeId: place.placeId,
       type,
       notes: notes.trim() || undefined,
       confirmation: confirmation.trim() || undefined,
@@ -449,17 +461,20 @@ export function ActivityEditor({ activity, defaults, onClose, onSaved, returnFoc
         ) : null}
 
         <Field label="Address or place" htmlFor="activity-location">
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <input
-              id="activity-location"
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-              placeholder="Venue, address, or meeting point"
-              className="field pl-10"
-              maxLength={180}
-            />
-          </div>
+          <PlaceCombobox
+            id="activity-location"
+            value={place}
+            near={
+              selectedDestination?.latitude !== undefined &&
+              selectedDestination.longitude !== undefined
+                ? {
+                    latitude: selectedDestination.latitude,
+                    longitude: selectedDestination.longitude,
+                  }
+                : undefined
+            }
+            onChange={setPlace}
+          />
         </Field>
 
         <div>

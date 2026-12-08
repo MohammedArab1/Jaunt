@@ -95,6 +95,72 @@ test('syncs plans, completions, and ticket files across devices', async ({ page,
   )
 })
 
+test('syncs pinned idea and plan locations across devices', async ({ page, browser }) => {
+  await page.route('**/api/places**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        results: [
+          {
+            id: 'node-pinned-cafe',
+            name: 'Pinned Cafe',
+            address: '1 Test Street, Testville',
+            latitude: 35.0035,
+            longitude: 135.764,
+            kind: 'cafe',
+          },
+        ],
+      }),
+    })
+  })
+
+  const email = uniqueEmail('mo.places')
+  await register(page, email)
+
+  await page.getByRole('link', { name: 'Trips' }).click()
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('Trip name').fill('Pinned trip')
+  await page.locator('#trip-start').fill(localDayKey(2))
+  await page.locator('#trip-end').fill(localDayKey(4))
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Pinned trip' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Add a plan', exact: true }).first().click()
+  await page.getByLabel('What is it?').fill('Pinned plan')
+  await page.getByLabel('Address or place').fill('Pinned Cafe')
+  await page.getByRole('option', { name: /Pinned Cafe/ }).click()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Pinned plan' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Open ideas for Pinned trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+  await page.getByLabel('Idea').fill('Pinned idea')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Pinned idea' }).click()
+  await page.getByLabel('Address or place').fill('Pinned Cafe')
+  await page.getByRole('option', { name: /Pinned Cafe/ }).click()
+  await page.getByRole('button', { name: 'Save idea' }).click()
+  await page.waitForTimeout(4000)
+
+  const second = await loginOnNewDevice(browser, email)
+  try {
+    await second.page.getByRole('link', { name: 'Trips' }).click()
+    await second.page.getByRole('link', { name: /Pinned trip/ }).click()
+    await expect(second.page.getByRole('button', { name: 'View Pinned plan' })).toBeVisible()
+    await second.page.getByRole('button', { name: 'View Pinned plan' }).click()
+    await second.page.getByRole('button', { name: 'Edit' }).click()
+    await expect(second.page.getByText('Pinned to the map')).toBeVisible()
+    await second.page.getByRole('button', { name: 'Cancel' }).click()
+
+    await second.page.getByRole('link', { name: 'Open ideas for Pinned trip' }).click()
+    await second.page.getByRole('button', { name: 'Edit Pinned idea' }).click()
+    await expect(second.page.getByText('Pinned to the map')).toBeVisible()
+  } finally {
+    await second.close()
+  }
+})
+
 test('keeps working offline and syncs queued edits afterward', async ({ page, context, browser }) => {
   const email = uniqueEmail('mo.offline')
   await register(page, email)
@@ -414,8 +480,11 @@ test('creates a read-only public link and revokes it', async ({ browser }) => {
 
     await owner.getByRole('button', { name: 'Share trip' }).click()
     await owner.getByRole('button', { name: 'Create public link' }).click()
-    const shareUrl = await owner.getByLabel('Public share link').inputValue()
+    const shareUrl = await owner
+      .getByRole('link', { name: 'Open public page' })
+      .getAttribute('href')
     expect(shareUrl).toContain('/share/')
+    if (!shareUrl) throw new Error('The public link was not rendered.')
 
     await publicPage.goto(shareUrl)
     await expect(publicPage.getByRole('heading', { name: 'Public trip' })).toBeVisible()

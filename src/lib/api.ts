@@ -2,6 +2,7 @@ import type {
   AuthProvider,
   AuthUser,
   GeocodeResponse,
+  PlaceSearchResponse,
   PublicTripPayload,
   SyncRequest,
   SyncResponse,
@@ -128,6 +129,17 @@ export const api = {
     request<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(query)}`, {
       timeoutMs: 8_000,
     }),
+
+  places: (query: string, near?: { latitude?: number; longitude?: number }) => {
+    const params = new URLSearchParams({ q: query })
+    if (near?.latitude !== undefined && near.longitude !== undefined) {
+      params.set('lat', String(near.latitude))
+      params.set('lng', String(near.longitude))
+    }
+    return request<PlaceSearchResponse>(`/api/places?${params.toString()}`, {
+      timeoutMs: 8_000,
+    })
+  },
 
   weather: (params: {
     name?: string

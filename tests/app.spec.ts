@@ -902,6 +902,92 @@ test('edits an idea, hides planned ones, and finds ideas in search', async ({ pa
   await expect(page.getByRole('link', { name: 'Open idea Taco stand' })).toBeVisible()
 })
 
+test('groups located ideas by area and turns a group into a day', async ({ page }) => {
+  await page.route('**/api/places**', async (route) => {
+    const url = new URL(route.request().url())
+    const query = (url.searchParams.get('q') ?? '').toLowerCase()
+    const results = query.includes('ramen')
+      ? [
+          {
+            id: 'node-ramen',
+            name: 'Ramen Alley',
+            address: 'Downtown, Kyoto, Japan',
+            latitude: 35.0035,
+            longitude: 135.764,
+            kind: 'restaurant',
+          },
+        ]
+      : query.includes('market')
+        ? [
+            {
+              id: 'node-market',
+              name: 'Nishiki Market',
+              address: 'Nakagyo Ward, Kyoto, Japan',
+              latitude: 35.005,
+              longitude: 135.7655,
+              kind: 'marketplace',
+            },
+          ]
+        : []
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ results }),
+    })
+  })
+
+  await onboard(page, 'Areas')
+  await page.getByRole('link', { name: 'Trips' }).click()
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('Trip name').fill('Kyoto areas')
+  await page.getByLabel('Destination').fill('Kyoto')
+  await page.keyboard.press('Enter')
+  await page.locator('#trip-start').fill(localDayKey(2))
+  await page.locator('#trip-end').fill(localDayKey(4))
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Kyoto areas' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Open ideas for Kyoto areas' }).click()
+  await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+  await page.getByLabel('Idea').fill('Ramen Alley')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Ramen Alley' }).click()
+  await page.getByLabel('Address or place').fill('Ramen Alley')
+  await page.getByRole('option', { name: /Ramen Alley/ }).click()
+  await page.getByRole('button', { name: 'Save idea' }).click()
+
+  await page.getByRole('button', { name: 'Shopping', exact: true }).click()
+  await page.getByLabel('Idea').fill('Nishiki Market')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Nishiki Market' }).click()
+  await page.getByLabel('Address or place').fill('Nishiki Market')
+  await page.getByRole('option', { name: /Nishiki Market/ }).click()
+  await page.getByRole('button', { name: 'Save idea' }).click()
+
+  await page.getByRole('button', { name: 'By area' }).click()
+  await expect(page.getByText(/\+ 1 nearby/)).toBeVisible()
+  await expect(page.getByText(/All within/)).toBeVisible()
+
+  await page.getByRole('button', { name: /Make .* a day/ }).click()
+  await expect(page.getByRole('heading', { name: 'Make this a day' })).toBeVisible()
+  await expect(page.getByText('Best fit')).toBeVisible()
+  await page.getByRole('button', { name: /^Add 2 plans to/ }).click()
+
+  await expect(page.getByText(/2 ideas added to/)).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText(/Plans removed/)).toBeVisible()
+  await expect(page.getByText(/\+ 1 nearby/)).toBeVisible()
+
+  await page.getByRole('button', { name: /Make .* a day/ }).click()
+  await page.getByRole('button', { name: /^Add 2 plans to/ }).click()
+  await expect(page.getByText(/2 ideas added to/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Every idea has a day.' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to trip' }).click()
+  await expect(page.getByRole('button', { name: 'View Ramen Alley' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View Nishiki Market' })).toBeVisible()
+})
+
 test('opens PDF attachments in the in-app viewer', async ({ page, context }) => {
   await onboard(page, 'PDF')
   await page.getByLabel('Add a plan', { exact: true }).click()

@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Lightbulb,
+  List,
   Loader2,
   MapPin,
   Pencil,
@@ -38,6 +39,9 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ActivityEditor } from '@/components/plan/ActivityEditor'
 import { IdeaSheet } from '@/components/ideas/IdeaSheet'
+import { IdeasAreaView } from '@/components/ideas/IdeasAreaView'
+import { PlanAreaSheet } from '@/components/ideas/PlanAreaSheet'
+import type { IdeaArea } from '@/lib/areas'
 
 function IdeaRow({
   idea,
@@ -146,8 +150,10 @@ export function TripIdeasPage() {
   const [type, setType] = useState<ActivityType>('food')
   const [adding, setAdding] = useState(false)
   const [hidePlanned, setHidePlanned] = useState(false)
+  const [view, setView] = useState<'type' | 'area'>('type')
   const [editing, setEditing] = useState<TripIdea | null>(null)
   const [promoting, setPromoting] = useState<TripIdea | null>(null)
+  const [planningArea, setPlanningArea] = useState<IdeaArea | null>(null)
 
   const trip = useLiveQuery(async () => {
     if (!tripId) return null
@@ -191,6 +197,18 @@ export function TripIdeasPage() {
       : ideas
     return groupIdeasByType(visible)
   }, [activitiesById, hidePlanned, ideas])
+
+  const unplannedIdeas = useMemo(
+    () => ideas.filter((idea) => !plannedActivity(idea, activitiesById)),
+    [activitiesById, ideas],
+  )
+  const locatedCount = unplannedIdeas.filter(
+    (idea) =>
+      typeof idea.latitude === 'number' &&
+      Number.isFinite(idea.latitude) &&
+      typeof idea.longitude === 'number' &&
+      Number.isFinite(idea.longitude),
+  ).length
 
   if (!profile) return null
 
@@ -416,6 +434,46 @@ export function TripIdeasPage() {
         </form>
       </section>
 
+      {total > 0 ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Group by"
+            className="inline-flex rounded-full border border-fg/[0.09] bg-fg/[0.03] p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={view === 'type'}
+              onClick={() => setView('type')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-extrabold transition',
+                view === 'type' ? 'bg-fg/10 text-fg' : 'text-muted hover:text-fg',
+              )}
+            >
+              <List className="h-3 w-3" />
+              By type
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'area'}
+              onClick={() => setView('area')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-extrabold transition',
+                view === 'area' ? 'bg-fg/10 text-fg' : 'text-muted hover:text-fg',
+              )}
+            >
+              <MapPin className="h-3 w-3" />
+              By area
+            </button>
+          </div>
+          <span className="text-[10px] font-extrabold text-muted/60">
+            {view === 'area'
+              ? `${locatedCount} of ${toTry} located`
+              : `${toTry} still to try`}
+          </span>
+        </div>
+      ) : null}
+
       {total === 0 ? (
         <div className="mt-6">
           <EmptyState
@@ -424,6 +482,13 @@ export function TripIdeasPage() {
             description="Save the restaurants, shops, and sights you want to get to. Give one a day when you know when."
           />
         </div>
+      ) : view === 'area' ? (
+        <IdeasAreaView
+          trip={trip}
+          ideas={unplannedIdeas}
+          onEditIdea={setEditing}
+          onPlanArea={setPlanningArea}
+        />
       ) : groups.length === 0 ? (
         <div className="mt-6 rounded-[26px] border border-fg/[0.08] bg-fg/[0.025] p-6 text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-mint/20 bg-mint/10 text-mint">
@@ -503,6 +568,9 @@ export function TripIdeasPage() {
             type: promoting.type,
             name: promoting.name,
             location: promoting.location,
+            latitude: promoting.latitude,
+            longitude: promoting.longitude,
+            placeId: promoting.placeId,
             url: promoting.url,
             notes: promoting.notes,
           }}
@@ -514,6 +582,15 @@ export function TripIdeasPage() {
               toast(getErrorMessage(cause), 'error', 5000),
             )
           }}
+        />
+      ) : null}
+
+      {planningArea ? (
+        <PlanAreaSheet
+          key={planningArea.key}
+          trip={trip}
+          area={planningArea}
+          onClose={() => setPlanningArea(null)}
         />
       ) : null}
     </Page>

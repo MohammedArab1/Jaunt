@@ -91,6 +91,9 @@ const activitySchema = z.object({
   endTime: timeString,
   timeSlot: z.enum(['early-morning', 'morning', 'afternoon', 'evening']).nullish(),
   location: z.string().max(300).nullish(),
+  latitude: z.number().finite().min(-90).max(90).nullish(),
+  longitude: z.number().finite().min(-180).max(180).nullish(),
+  placeId: z.string().max(200).nullish(),
   type: z.enum(['flight', 'lodging', 'food', 'experience', 'transport', 'event', 'shopping', 'other']),
   notes: z.string().max(10_000).nullish(),
   confirmation: z.string().max(200).nullish(),
@@ -122,6 +125,9 @@ const tripIdeaSchema = z.object({
   name: z.string().min(1).max(200),
   type: z.enum(['flight', 'lodging', 'food', 'experience', 'transport', 'event', 'shopping', 'other']),
   location: z.string().max(300).nullish(),
+  latitude: z.number().finite().min(-90).max(90).nullish(),
+  longitude: z.number().finite().min(-180).max(180).nullish(),
+  placeId: z.string().max(200).nullish(),
   url: httpUrl,
   notes: z.string().max(10_000).nullish(),
   activityId: z.string().max(100).nullish(),
@@ -239,9 +245,9 @@ async function upsertActivity(
   await client.query(
     `INSERT INTO activities
        (user_id, id, trip_id, destination_id, name, date, end_date, start_time, end_time,
-        time_slot, location, type, notes, confirmation, url, completed, sort_order,
-        created_at, updated_at, revision)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, nextval('sync_revision_seq'))
+        time_slot, location, latitude, longitude, place_id, type, notes, confirmation, url,
+        completed, sort_order, created_at, updated_at, revision)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, nextval('sync_revision_seq'))
      ON CONFLICT (user_id, id) DO UPDATE SET
        trip_id = EXCLUDED.trip_id,
        destination_id = EXCLUDED.destination_id,
@@ -252,6 +258,9 @@ async function upsertActivity(
        end_time = EXCLUDED.end_time,
        time_slot = EXCLUDED.time_slot,
        location = EXCLUDED.location,
+       latitude = EXCLUDED.latitude,
+       longitude = EXCLUDED.longitude,
+       place_id = EXCLUDED.place_id,
        type = EXCLUDED.type,
        notes = EXCLUDED.notes,
        confirmation = EXCLUDED.confirmation,
@@ -273,6 +282,9 @@ async function upsertActivity(
       activity.endTime ?? null,
       activity.timeSlot ?? null,
       activity.location ?? null,
+      activity.latitude ?? null,
+      activity.longitude ?? null,
+      activity.placeId ?? null,
       activity.type,
       activity.notes ?? null,
       activity.confirmation ?? null,
@@ -335,15 +347,18 @@ async function upsertTripIdea(
 ): Promise<void> {
   await client.query(
     `INSERT INTO trip_ideas
-       (user_id, id, trip_id, destination_id, name, type, location, url, notes, activity_id,
-        sort_order, created_at, updated_at, revision)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, nextval('sync_revision_seq'))
+       (user_id, id, trip_id, destination_id, name, type, location, latitude, longitude,
+        place_id, url, notes, activity_id, sort_order, created_at, updated_at, revision)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, nextval('sync_revision_seq'))
      ON CONFLICT (user_id, id) DO UPDATE SET
        trip_id = EXCLUDED.trip_id,
        destination_id = EXCLUDED.destination_id,
        name = EXCLUDED.name,
        type = EXCLUDED.type,
        location = EXCLUDED.location,
+       latitude = EXCLUDED.latitude,
+       longitude = EXCLUDED.longitude,
+       place_id = EXCLUDED.place_id,
        url = EXCLUDED.url,
        notes = EXCLUDED.notes,
        activity_id = EXCLUDED.activity_id,
@@ -359,6 +374,9 @@ async function upsertTripIdea(
       idea.name,
       idea.type,
       idea.location ?? null,
+      idea.latitude ?? null,
+      idea.longitude ?? null,
+      idea.placeId ?? null,
       idea.url ?? null,
       idea.notes ?? null,
       idea.resolvedActivityId,
@@ -743,8 +761,9 @@ router.post(
       const activitiesResult = await client.query(
         `SELECT a.id, a.trip_id, a.destination_id, a.name, a.date::text AS date,
                 a.end_date::text AS end_date, a.start_time, a.end_time, a.time_slot,
-                a.location, a.type, a.notes, a.confirmation, a.url, a.completed,
-                a.sort_order, a.created_at, a.updated_at, a.revision
+                a.location, a.latitude, a.longitude, a.place_id, a.type, a.notes,
+                a.confirmation, a.url, a.completed, a.sort_order, a.created_at,
+                a.updated_at, a.revision
          FROM activities a
          WHERE a.revision > $2 AND (
            (a.trip_id IS NULL AND a.user_id = $1) OR EXISTS (
@@ -779,8 +798,9 @@ router.post(
       )
 
       const tripIdeasResult = await client.query(
-        `SELECT i.id, i.trip_id, i.destination_id, i.name, i.type, i.location, i.url, i.notes,
-                i.activity_id, i.sort_order, i.created_at, i.updated_at, i.revision
+        `SELECT i.id, i.trip_id, i.destination_id, i.name, i.type, i.location, i.latitude,
+                i.longitude, i.place_id, i.url, i.notes, i.activity_id, i.sort_order,
+                i.created_at, i.updated_at, i.revision
          FROM trip_ideas i
          WHERE i.revision > $2 AND EXISTS (
            SELECT 1 FROM trips t
@@ -876,6 +896,9 @@ router.post(
           endTime: row.end_time,
           timeSlot: row.time_slot,
           location: row.location,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          placeId: row.place_id,
           type: row.type,
           notes: row.notes,
           confirmation: row.confirmation,
@@ -912,6 +935,9 @@ router.post(
           name: row.name,
           type: row.type,
           location: row.location,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          placeId: row.place_id,
           url: row.url,
           notes: row.notes,
           activityId: row.activity_id,

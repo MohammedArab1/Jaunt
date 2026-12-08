@@ -9,6 +9,7 @@ import { focusField } from '@/lib/forms'
 import { useToast } from '@/context/ToastContext'
 import { Sheet } from '@/components/ui/Sheet'
 import { Field } from '@/components/ui/Field'
+import { PlaceCombobox, type PlaceValue } from '@/components/places/PlaceCombobox'
 
 interface IdeaSheetProps {
   idea: TripIdea
@@ -20,7 +21,12 @@ export function IdeaSheet({ idea, trip, onClose }: IdeaSheetProps) {
   const { toast } = useToast()
   const [name, setName] = useState(idea.name)
   const [type, setType] = useState<ActivityType>(idea.type)
-  const [location, setLocation] = useState(idea.location ?? '')
+  const [place, setPlace] = useState<PlaceValue>({
+    location: idea.location ?? '',
+    latitude: idea.latitude,
+    longitude: idea.longitude,
+    placeId: idea.placeId,
+  })
   const [destinationId, setDestinationId] = useState(idea.destinationId ?? '')
   const [url, setUrl] = useState(idea.url ?? '')
   const [notes, setNotes] = useState(idea.notes ?? '')
@@ -32,6 +38,13 @@ export function IdeaSheet({ idea, trip, onClose }: IdeaSheetProps) {
   const validDestinationId = destinationOptions.some((option) => option.id === destinationId)
     ? destinationId
     : ''
+  const selectedDestination =
+    destinationOptions.find((option) => option.id === validDestinationId) ??
+    (destinationOptions.length === 1 ? destinationOptions[0] : undefined)
+  const near =
+    selectedDestination?.latitude !== undefined && selectedDestination.longitude !== undefined
+      ? { latitude: selectedDestination.latitude, longitude: selectedDestination.longitude }
+      : undefined
 
   const save = async () => {
     const trimmed = name.trim()
@@ -55,7 +68,10 @@ export function IdeaSheet({ idea, trip, onClose }: IdeaSheetProps) {
         ...idea,
         name: trimmed,
         type,
-        location,
+        location: place.location.trim() || undefined,
+        latitude: place.latitude,
+        longitude: place.longitude,
+        placeId: place.placeId,
         destinationId: validDestinationId || undefined,
         url: normalizedUrl.url,
         notes,
@@ -192,17 +208,7 @@ export function IdeaSheet({ idea, trip, onClose }: IdeaSheetProps) {
         ) : null}
 
         <Field label="Address or place" htmlFor="idea-location">
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <input
-              id="idea-location"
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-              placeholder="Venue, address, or neighborhood"
-              className="field pl-10"
-              maxLength={180}
-            />
-          </div>
+          <PlaceCombobox id="idea-location" value={place} near={near} onChange={setPlace} />
         </Field>
 
         <Field label="Link" htmlFor="idea-url" icon={<Link2 className="h-3 w-3" />}>

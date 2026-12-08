@@ -17,6 +17,9 @@ export const config = {
       : process.env.COOKIE_SECURE === 'true',
   bcryptRounds: numberFromEnv(process.env.BCRYPT_ROUNDS, 12),
   publicUrl: trimTrailingSlash((process.env.PUBLIC_URL ?? '').trim()),
+  placeSearchUrl:
+    trimTrailingSlash((process.env.PLACE_SEARCH_URL ?? '').trim()) ||
+    'https://photon.komoot.io/api',
   oauth: {
     google: {
       clientId: (process.env.GOOGLE_CLIENT_ID ?? '').trim(),

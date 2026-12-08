@@ -24,3 +24,4 @@ jaunt_postgres_password: ""
 # jaunt_google_client_id: "1234567890-abc.apps.googleusercontent.com"
 # jaunt_google_client_secret: "replace-me"
 # jaunt_public_url: https://jaunt.example.com
+# jaunt_place_search_url: "https://photon.komoot.io/api"

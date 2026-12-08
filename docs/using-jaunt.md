@@ -43,6 +43,7 @@ For privacy, public pages deliberately **do not** include trip/plan/idea notes, 
 - State-changing API requests require a same-origin fetch header and a matching `Origin`, in addition to `SameSite=Lax` cookies.
 - Activity links are restricted to `http` and `https` URLs before they are stored or rendered.
 - Attachment downloads force non-image/non-PDF content types to download as octet-stream, so uploaded files cannot execute as app-origin HTML.
+- Place search sends the typed query (and the selected city’s coordinates as a search bias) to the configured Photon endpoint. The default is the public Photon service; self-hosters can point `PLACE_SEARCH_URL` at their own instance.
 
 Change or set your password from **Settings → Sign-in & security**. Because there is no reset email, **store your password safely**. If you lose it, an administrator with database access can help; there is no self-service recovery. Google-only accounts can still sign in with Google.
 

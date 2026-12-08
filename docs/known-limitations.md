@@ -17,6 +17,8 @@
 - **Cross-day dragging is for single-day plans in the trip view.** Multi-day plans keep their duration and must be moved by editing their dates; the calendar month grid is not a drop target yet.
 - **City dates are optional and soft.** Multi-city trips can be saved without dates; days outside a city’s range are allowed, and plans assigned to another city are flagged rather than blocked.
 - **Ideas hold no files and are not dragged onto days.** An idea carries a name, type, place, link, and notes; photos and PDFs attach to a plan once the idea has a day. Promoting an idea is a tap that opens the plan editor, not a drag.
+- **Area grouping needs pinned places.** Place search runs through the server and needs a connection. A typed address without a selected search result stays as text and cannot be grouped by proximity. Pinned coordinates are cached and work offline afterwards.
+- **Place search uses Photon and OpenStreetMap.** The default server points at the public Photon instance; self-hosters can set `PLACE_SEARCH_URL` to their own endpoint. Queries include the typed place and, when available, the city coordinates used as a search bias.
 - **Theme settings are per browser.** They do not sync between devices or accounts.
 - **Guest data is local to one browser.** Use backup/restore or import into an account to move it.
 - **Signing out clears the offline account cache.** Sync first if changes have not gone up.

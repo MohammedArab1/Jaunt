@@ -486,6 +486,9 @@ export async function createTripIdea(input: {
   name: string
   type: TripIdea['type']
   location?: string
+  latitude?: number
+  longitude?: number
+  placeId?: string
   url?: string
   notes?: string
   destinationId?: string
@@ -499,6 +502,9 @@ export async function createTripIdea(input: {
     name: input.name.trim(),
     type: input.type,
     location: input.location?.trim() || undefined,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    placeId: input.placeId,
     url: input.url,
     notes: input.notes?.trim() || undefined,
     sortOrder: 0,
@@ -551,6 +557,65 @@ export async function updateTripIdea(idea: TripIdea): Promise<void> {
 export async function linkIdeaToActivity(ideaId: string, activityId: string): Promise<void> {
   await db.tripIdeas.update(ideaId, { activityId, dirty: true, updatedAt: Date.now() })
   emitLocalChange()
+}
+
+export async function planIdeasOnDay(input: {
+  profileId: string
+  tripId: string
+  date: string
+  destinationId?: string
+  ideas: TripIdea[]
+}): Promise<Activity[]> {
+  const now = Date.now()
+  const created: Activity[] = []
+
+  await db.transaction('rw', [db.activities, db.tripIdeas], async () => {
+    const siblings = await db.activities
+      .where('[profileId+date]')
+      .equals([input.profileId, input.date])
+      .toArray()
+    let sortOrder = siblings.reduce((highest, activity) => Math.max(highest, activity.sortOrder), -1) + 1
+
+    for (const idea of input.ideas) {
+      const current = await db.tripIdeas.get(idea.id)
+      if (!current || current.activityId || current.tripId !== input.tripId) continue
+      const destinationId = current.destinationId ?? input.destinationId
+
+      const activity: Activity = {
+        id: newId(),
+        profileId: input.profileId,
+        tripId: input.tripId,
+        destinationId,
+        name: current.name,
+        date: input.date,
+        location: current.location,
+        latitude: current.latitude,
+        longitude: current.longitude,
+        placeId: current.placeId,
+        type: current.type,
+        notes: current.notes,
+        url: current.url,
+        completed: false,
+        sortOrder,
+        createdAt: now,
+        updatedAt: now,
+        dirty: true,
+      }
+
+      await db.activities.add(activity)
+      await db.tripIdeas.update(current.id, {
+        activityId: activity.id,
+        destinationId,
+        dirty: true,
+        updatedAt: now,
+      })
+      created.push(activity)
+      sortOrder += 1
+    }
+  })
+
+  if (created.length > 0) emitLocalChange()
+  return created
 }
 
 export async function deleteTripIdea(id: string): Promise<void> {

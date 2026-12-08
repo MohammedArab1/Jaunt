@@ -4,14 +4,20 @@ import { cn } from '@/lib/utils'
 
 type ToastTone = 'default' | 'success' | 'error'
 
+interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
 interface ToastItem {
   id: number
   message: string
   tone: ToastTone
+  action?: ToastAction
 }
 
 interface ToastContextValue {
-  toast: (message: string, tone?: ToastTone, duration?: number) => void
+  toast: (message: string, tone?: ToastTone, duration?: number, action?: ToastAction) => void
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
@@ -31,12 +37,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const toast = useCallback(
-    (message: string, tone: ToastTone = 'default', duration = 3600) => {
+    (message: string, tone: ToastTone = 'default', duration = 3600, action?: ToastAction) => {
       counter.current += 1
       const id = counter.current
       setToasts((current) => {
         const deduped = current.filter((item) => item.message !== message || item.tone !== tone)
-        return [...deduped.slice(-1), { id, message, tone }]
+        return [...deduped.slice(-1), { id, message, tone, action }]
       })
       window.setTimeout(() => dismiss(id), duration)
     },
@@ -68,6 +74,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <Sparkles className="h-4 w-4 shrink-0 text-coral" />
             )}
             <span className="flex-1">{item.message}</span>
+            {item.action ? (
+              <button
+                type="button"
+                onClick={() => {
+                  item.action?.onClick()
+                  dismiss(item.id)
+                }}
+                className="shrink-0 rounded-full border border-current/20 px-2.5 py-1.5 text-[10px] font-extrabold transition hover:bg-current/10"
+              >
+                {item.action.label}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => dismiss(item.id)}

@@ -114,6 +114,9 @@ CREATE INDEX IF NOT EXISTS activities_trip_revision_idx ON activities(trip_id, r
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS end_date date;
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS time_slot text;
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS destination_id text;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS latitude double precision;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS longitude double precision;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS place_id text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS trips_global_id_idx ON trips(id);
 CREATE UNIQUE INDEX IF NOT EXISTS activities_global_id_idx ON activities(id);
@@ -183,6 +186,10 @@ CREATE TABLE IF NOT EXISTS trip_ideas (
   PRIMARY KEY (user_id, id),
   FOREIGN KEY (user_id, trip_id) REFERENCES trips(user_id, id) ON DELETE CASCADE
 );
+
+ALTER TABLE trip_ideas ADD COLUMN IF NOT EXISTS latitude double precision;
+ALTER TABLE trip_ideas ADD COLUMN IF NOT EXISTS longitude double precision;
+ALTER TABLE trip_ideas ADD COLUMN IF NOT EXISTS place_id text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS trip_ideas_global_id_idx ON trip_ideas(id);
 CREATE INDEX IF NOT EXISTS trip_ideas_user_revision_idx ON trip_ideas(user_id, revision);

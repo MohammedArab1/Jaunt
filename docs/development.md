@@ -52,7 +52,7 @@ npx playwright install chromium   # first time only
 npm run test:e2e
 ```
 
-Covers: offline onboarding, local profiles, plan creation, drag/custom ordering, cross-day plan dragging, stacked phone time fields, automatic time reordering, Early morning/Morning/Afternoon/Evening day-parts, specific-time and day-part interleaving, multiple active trips on the dashboard, multi-day plan instance timing, completion persistence, offline reload, trips, multi-city destinations with rough city dates and travel-day markers, ideas including promotion to a plan and back, packing lists and essentials, packing suggestions from weather, per-city trip averages and plan-driven daily weather cards with multi-city filtering and location nudges, climate labels, destination-linked plan weather, calendar weather lines, cached weather offline, PDF attachments in the in-app viewer including offline reload, guest backups/restore, empty time fields, light mode persistence, global search across trips/plans/packing/ideas/places/confirmations/notes, and the sign-in gate with “Continue offline.”
+Covers: offline onboarding, local profiles, plan creation, drag/custom ordering, cross-day plan dragging, stacked phone time fields, automatic time reordering, Early morning/Morning/Afternoon/Evening day-parts, specific-time and day-part interleaving, multiple active trips on the dashboard, multi-day plan instance timing, completion persistence, offline reload, trips, multi-city destinations with rough city dates and travel-day markers, ideas including place search, area grouping, turning an area into a day, promotion to a plan and back, packing lists and essentials, packing suggestions from weather, per-city trip averages and plan-driven daily weather cards with multi-city filtering and location nudges, climate labels, destination-linked plan weather, calendar weather lines, cached weather offline, PDF attachments in the in-app viewer including offline reload, guest backups/restore, empty time fields, light mode persistence, global search across trips/plans/packing/ideas/places/confirmations/notes, and the sign-in gate with “Continue offline.”
 
 ### Account / full-stack suite
 
@@ -63,7 +63,7 @@ docker compose up -d --build
 E2E_BASE_URL=http://localhost:8080 npm run test:account
 ```
 
-If you use a non-default port, set `E2E_BASE_URL` accordingly. Covers: registration, cross-device sync, ticket file upload/download, PDF viewer rendering, completion state, offline queued edits, packing-list sync, per-traveler read-only shared lists, service-worker offline reload, importing a guest profile into an account, inviting another account into a trip, members editing shared city dates, creating/revoking a read-only public link, and changing a password with other sessions signed out.
+If you use a non-default port, set `E2E_BASE_URL` accordingly. Covers: registration, cross-device sync, pinned idea and plan locations, ticket file upload/download, PDF viewer rendering, completion state, offline queued edits, packing-list sync, per-traveler read-only shared lists, service-worker offline reload, importing a guest profile into an account, inviting another account into a trip, members editing shared city dates, creating/revoking a read-only public link, and changing a password with other sessions signed out.
 
 Google sign-in is not covered by the automated suite because it needs a real OAuth client. Test it manually with a Google test user after configuring `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
 
@@ -107,6 +107,7 @@ tests/account/          full-stack account Playwright tests
 - dnd-kit for reorderable plans
 - PDF.js for offline-capable PDF previews
 - Open-Meteo for city search, forecasts, historical weather, and climate averages
+- Photon / OpenStreetMap for place search and pinned idea locations
 - Radix Dialog for accessible sheets
 - Theme tokens + `theme-init.js` for instant light/dark/accent loading
 - Node 24 + Express 5 + `pg`
