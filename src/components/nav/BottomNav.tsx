@@ -1,8 +1,13 @@
+import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Luggage, Plus, Settings2, Sun } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useActivityViews } from '@/context/ActivityViews'
 import { useKeyboardViewport } from '@/context/KeyboardViewportContext'
 import { cn } from '@/lib/utils'
+
+const HIDE_AFTER_PX = 28
+const TOP_SNAP_PX = 8
+const BOTTOM_SNAP_PX = 2
 
 const items = [
   { to: '/', label: 'Today', icon: Sun },
@@ -33,15 +38,76 @@ function NavItem({ to, label, icon: Icon }: (typeof items)[number]) {
 export function BottomNav() {
   const { openCreate } = useActivityViews()
   const { keyboardOpen } = useKeyboardViewport()
+  const { pathname } = useLocation()
+  const [hidden, setHidden] = useState(false)
+  const anchorYRef = useRef(0)
+  const keyboardWasOpenRef = useRef(false)
+
+  useEffect(() => {
+    if (keyboardWasOpenRef.current && !keyboardOpen) {
+      setHidden(false)
+      anchorYRef.current = window.scrollY
+    }
+    keyboardWasOpenRef.current = keyboardOpen
+  }, [keyboardOpen])
+
+  useEffect(() => {
+    setHidden(false)
+    anchorYRef.current = window.scrollY
+  }, [pathname])
+
+  useEffect(() => {
+    let frame = 0
+
+    const update = () => {
+      frame = 0
+      const y = window.scrollY
+
+      if (y <= TOP_SNAP_PX) {
+        anchorYRef.current = y
+        setHidden(false)
+        return
+      }
+
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      if (y >= maxY - BOTTOM_SNAP_PX) {
+        anchorYRef.current = y
+        setHidden(false)
+        return
+      }
+
+      const delta = y - anchorYRef.current
+      if (delta >= HIDE_AFTER_PX) {
+        anchorYRef.current = y
+        setHidden(false)
+      } else if (delta <= -HIDE_AFTER_PX) {
+        anchorYRef.current = y
+        setHidden(true)
+      }
+    }
+
+    const onScroll = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(update)
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  const concealed = keyboardOpen || hidden
 
   return (
     <nav
       aria-label="Main navigation"
-      aria-hidden={keyboardOpen || undefined}
-      inert={keyboardOpen}
+      aria-hidden={concealed || undefined}
+      inert={concealed}
       className={cn(
-        'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.65rem)] z-40 transition-[transform,opacity] duration-200 ease-out lg:hidden',
-        keyboardOpen && 'pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0',
+        'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.65rem)] z-40 transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden',
+        concealed && 'pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0',
       )}
     >
       <div className="relative flex h-[68px] items-center gap-0.5 rounded-[27px] border border-fg/10 bg-surface/95 px-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl">

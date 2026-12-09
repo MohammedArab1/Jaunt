@@ -353,6 +353,57 @@ test('keeps the tab bar and sheet actions out of the keyboard space', async ({ p
   await page.keyboard.press('Escape')
 })
 
+test('hides the bottom bar on scroll up and shows it on scroll down', async ({ page }) => {
+  await onboard(page, 'Scroller')
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  const nav = page.locator('nav.fixed')
+  const scrollTo = async (top: number) => {
+    await page.evaluate((value) => window.scrollTo(0, value), top)
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }),
+    )
+  }
+
+  await scrollTo(400)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(350)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+
+  // Small movements should not flicker the bar.
+  await scrollTo(380)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(380)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+
+  await scrollTo(370)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(370)
+  await expect(nav).toHaveClass(/opacity-0/)
+
+  await scrollTo(390)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(390)
+  await expect(nav).toHaveClass(/opacity-0/)
+
+  await scrollTo(400)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(400)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+
+  await scrollTo(200)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeLessThan(300)
+  await expect(nav).toHaveClass(/opacity-0/)
+  await expect(nav).toHaveAttribute('aria-hidden', 'true')
+
+  await scrollTo(600)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(500)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+  await expect(nav).not.toHaveAttribute('aria-hidden', 'true')
+
+  await scrollTo(0)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+})
+
 test('returns focus to the control that opened a sheet', async ({ page }) => {
   await onboard(page, 'Focus')
   const add = page.getByLabel('Add a plan', { exact: true })
@@ -1254,6 +1305,9 @@ test('shows per-city weather, plan weather, and cached weather offline', async (
   await page.route('**/api/geocode**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [] }) })
   })
+  await page.route('**/api/places**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [] }) })
+  })
   await page.route('**/api/weather**', async (route) => {
     const url = new URL(route.request().url())
     const name = url.searchParams.get('name') ?? 'Destination'
@@ -1350,6 +1404,9 @@ test('shows per-city weather, plan weather, and cached weather offline', async (
   await page.getByLabel('What is it?').fill('Sunset walk')
   await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Lisbon' })
   await page.getByLabel('Address or place').fill('Miradouro')
+  await expect(
+    page.getByText('No places found. You can keep the text as an address.'),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Time', exact: true }).click()
   await page.getByLabel('Start time', { exact: true }).fill('18:30')
   await page.getByRole('button', { name: 'Add plan', exact: true }).click()
