@@ -23,8 +23,10 @@ interface PlanIdeasSheetProps {
   trip: Trip
   ideas: LocatedIdea[]
   destinationId?: string
+  /** Preselect a day, for example the day currently focused on the trip map. */
+  initialDate?: string
   onClose: () => void
-  onPlanned?: () => void
+  onPlanned?: (date: string) => void
 }
 
 interface DayOption {
@@ -36,6 +38,7 @@ export function PlanIdeasSheet({
   trip,
   ideas,
   destinationId,
+  initialDate,
   onClose,
   onPlanned,
 }: PlanIdeasSheetProps) {
@@ -80,15 +83,20 @@ export function PlanIdeasSheet({
     [days],
   )
 
+  const preferredDay = useMemo(() => {
+    if (initialDate && days.some((day) => day.date === initialDate)) return initialDate
+    return recommendedDay
+  }, [days, initialDate, recommendedDay])
+
   useEffect(() => {
     if (days.length === 0) {
       setSelectedDay('')
       return
     }
     if (!dayTouched || !days.some((day) => day.date === selectedDay)) {
-      setSelectedDay(recommendedDay || days[0].date)
+      setSelectedDay(preferredDay || days[0].date)
     }
-  }, [dayTouched, days, recommendedDay, selectedDay])
+  }, [dayTouched, days, preferredDay, selectedDay])
 
   const selectedIdeas = ideas.filter((idea) => !excluded.has(idea.id))
   const orderedIdeas = orderIdeasForRoute(selectedIdeas)
@@ -157,7 +165,7 @@ export function PlanIdeasSheet({
           },
         },
       )
-      onPlanned?.()
+      onPlanned?.(selectedDay)
       onClose()
     } catch (cause) {
       setError(getErrorMessage(cause))

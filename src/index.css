@@ -353,6 +353,12 @@ html[data-theme="dark"] .leaflet-tile {
   border-top-color: var(--color-surface-2) !important;
 }
 
+.jaunt-map-marker:focus-visible {
+  outline: 2px solid var(--color-coral);
+  outline-offset: 2px;
+  border-radius: 9999px;
+}
+
 .app-ambient::after {
   content: "";
   position: absolute;

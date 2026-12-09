@@ -178,6 +178,9 @@ export function IdeasAreaView({ trip, ideas, onEditIdea }: IdeasAreaViewProps) {
             selectedOrder={selectedOrder}
             onToggleIdea={toggleIdea}
           />
+          <p className="mt-1 px-1 text-[10px] font-medium leading-relaxed text-muted/60">
+            Drag to move and pinch to zoom.
+          </p>
 
           {orderedSelected.length > 0 ? (
             <section className="rounded-[26px] border border-coral/25 bg-[linear-gradient(145deg,rgba(255,107,74,0.12),rgba(255,255,255,0.02))] p-4">

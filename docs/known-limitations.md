@@ -17,9 +17,11 @@
 - **Cross-day dragging is for single-day plans in the trip view.** Multi-day plans keep their duration and must be moved by editing their dates; the calendar month grid is not a drop target yet.
 - **Ideas hold no files and are not dragged onto days.** An idea carries a name, type, place, link, and notes; photos and PDFs attach to a plan once the idea has a day. Promoting an idea is a tap that opens the plan editor, not a drag.
 - **Returning a plan to ideas drops plan-only details.** The idea keeps the plan’s name, type, place, link, and notes. Times, confirmation numbers, and ticket files do not exist on ideas and are removed.
-- **The ideas map needs pinned places.** Place search runs through the server and needs a connection. A typed address without a selected search result stays as text and cannot appear on the map. Pinned coordinates are cached and work offline afterwards.
+- **The ideas and trip maps need pinned places.** Place search runs through the server and needs a connection. A typed address without a selected search result stays as text and cannot appear on either map. Pinned coordinates are cached and work offline afterwards.
 - **Place search uses Photon with a Nominatim fallback.** The default server points at the public Photon instance and falls back to public Nominatim when Photon is unavailable. Self-hosters can set `PLACE_SEARCH_URL` to their own Photon endpoint. Queries include the typed place and, when available, the city coordinates used as a search bias.
-- **Map tiles need a connection.** The ideas map loads raster tiles directly from OpenStreetMap, so the tile provider sees the user’s IP and the map area being viewed. Selecting ideas and adding them to days still works offline; only the basemap is missing.
+- **Map tiles need a connection.** The ideas and trip maps load raster tiles directly from OpenStreetMap, so the tile provider sees the user’s IP and the map area being viewed. Markers, selection, day filters, and routes still work offline; only the basemap is missing.
+- **The trip map draws one pin per multi-day plan.** A plan that spans several days stays visible on every day in its range and takes that day’s stop number when a day is selected. Pins that share a small area can also overlap at city zoom.
+- **Public links show no map.** Shared pages list the itinerary and ideas but do not expose place coordinates or the trip map.
 - **Theme settings are per browser.** They do not sync between devices or accounts.
 - **Guest data is local to one browser.** Use backup/restore or import into an account to move it.
 - **Signing out clears the offline account cache.** Sync first if changes have not gone up.

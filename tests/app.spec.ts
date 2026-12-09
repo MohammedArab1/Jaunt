@@ -992,6 +992,154 @@ test('selects located ideas on the map and adds them to a day', async ({ page })
   await expect(page.getByRole('button', { name: 'View Nishiki Market' })).toBeVisible()
 })
 
+test('maps every pinned plan and unplanned idea, with day filters', async ({ page }) => {
+  await page.route('**/api/places**', async (route) => {
+    const url = new URL(route.request().url())
+    const query = (url.searchParams.get('q') ?? '').toLowerCase()
+    const results = query.includes('ramen')
+      ? [
+          {
+            id: 'node-ramen',
+            name: 'Ramen Alley',
+            address: 'Downtown, Kyoto, Japan',
+            latitude: 35.0035,
+            longitude: 135.764,
+            kind: 'restaurant',
+          },
+        ]
+      : query.includes('market')
+        ? [
+            {
+              id: 'node-market',
+              name: 'Nishiki Market',
+              address: 'Nakagyo Ward, Kyoto, Japan',
+              latitude: 35.005,
+              longitude: 135.7655,
+              kind: 'marketplace',
+            },
+          ]
+        : []
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ results }),
+    })
+  })
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
+
+  await onboard(page, 'Mapper')
+  await createTrip(page, 'Map trip', localDayKey(0), localDayKey(2))
+
+  await page.locator('main').getByRole('button', { name: 'Add a plan', exact: true }).first().click()
+  await page.getByLabel('What is it?').fill('Ramen Alley')
+  await page.getByLabel('Address or place').fill('Ramen Alley')
+  await page.getByRole('option', { name: /Ramen Alley/ }).click()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Ramen Alley' })).toBeVisible()
+
+  await page.locator('main').getByRole('button', { name: 'Add a plan', exact: true }).first().click()
+  await page.getByLabel('What is it?').fill('Loose stop')
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Loose stop' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Open ideas for Map trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+  await page.getByLabel('Idea', { exact: true }).fill('Nishiki Market')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Nishiki Market' }).click()
+  await page.getByLabel('Address or place').fill('Nishiki Market')
+  await page.getByRole('option', { name: /Nishiki Market/ }).click()
+  await page.getByRole('button', { name: 'Save idea' }).click()
+  await page.getByRole('button', { name: 'Back to trip' }).click()
+
+  await page.getByRole('link', { name: 'Open map for Map trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Map', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Map of trip places' })).toBeVisible()
+  await expect(page.locator('.jaunt-map-marker')).toHaveCount(2)
+  await expect(page.getByText('1 idea to plan')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Manage ideas' })).toBeVisible()
+
+  const leaflet = page.locator('.leaflet-container')
+  await leaflet.scrollIntoViewIfNeeded()
+  const mapBox = await leaflet.boundingBox()
+  expect(mapBox).not.toBeNull()
+  if (mapBox) {
+    const pane = page.locator('.leaflet-map-pane')
+    const before = await pane.evaluate((element) => element.style.transform)
+    const client = await page.context().newCDPSession(page)
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) => {
+      await client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x ?? 0, y: y ?? 0 }],
+      })
+    }
+    const startX = mapBox.x + mapBox.width - 60
+    const startY = mapBox.y + 120
+    await touch('touchStart', startX, startY)
+    await page.waitForTimeout(100)
+    await touch('touchMove', startX - 30, startY + 20)
+    await page.waitForTimeout(100)
+    await touch('touchMove', startX - 70, startY + 50)
+    await page.waitForTimeout(100)
+    await touch('touchEnd')
+    await page.waitForTimeout(250)
+
+    const panned = await pane.evaluate((element) => element.style.transform)
+    expect(panned).not.toBe(before)
+
+    await page.getByRole('button', { name: 'Fit all places on the map' }).click()
+    await expect
+      .poll(() => pane.evaluate((element) => element.style.transform))
+      .not.toBe(panned)
+  }
+
+  await expect(page.getByRole('button', { name: 'Open plan Ramen Alley' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select Nishiki Market for a day' })).toBeVisible()
+  await expect(page.getByText('No pinned place')).toBeVisible()
+  await expect(page.getByText('Loose stop')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Open plan Ramen Alley' }).click()
+  await expect(page.getByRole('heading', { name: 'Ramen Alley' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: /^Day 1/ }).click()
+  await expect(
+    page.getByRole('button', { name: 'Select Nishiki Market for a day' }),
+  ).toHaveCSS('opacity', '0.28')
+  await expect(page.getByRole('button', { name: 'Open plan Ramen Alley' })).toHaveCSS('opacity', '1')
+
+  await page.getByRole('button', { name: 'All days' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Select Nishiki Market for a day' }),
+  ).toHaveCSS('opacity', '1')
+
+  await page.getByRole('button', { name: /^Day 1/ }).click()
+  await page.getByRole('button', { name: 'Select Nishiki Market for a day' }).click()
+  await expect(page.getByText('1 idea selected')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Remove Nishiki Market from selection' }),
+  ).toHaveCSS('opacity', '1')
+
+  await page.getByRole('button', { name: 'Clear selected ideas' }).click()
+  await expect(page.getByText('1 idea selected')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Select Nishiki Market for a day' }),
+  ).toHaveCSS('opacity', '0.28')
+
+  await page.getByRole('button', { name: 'Select Nishiki Market for a day' }).click()
+  await page.getByRole('button', { name: 'Add to a day' }).click()
+  await expect(page.getByRole('heading', { name: 'Add selected to a day' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: /Wed/ })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('button', { name: /^Add 1 plan to/ }).click()
+
+  await expect(page.getByText(/1 idea added to/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open plan Nishiki Market' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select Nishiki Market for a day' })).toHaveCount(0)
+  await expect(page.getByText('0 ideas to plan')).toBeVisible()
+  await expect(page.locator('.jaunt-map-marker')).toHaveCount(2)
+  await expect(page.getByText('Loose stop')).toBeVisible()
+})
+
 test('groups ideas on the map for a multi-city trip', async ({ page }) => {
   await page.route('**/api/places**', async (route) => {
     const url = new URL(route.request().url())

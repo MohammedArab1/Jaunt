@@ -23,6 +23,7 @@ import {
   ListChecks,
   Loader2,
   Luggage,
+  Map as MapIcon,
   MapPin,
   Pencil,
   Plus,
@@ -48,6 +49,7 @@ import {
   tripCountdownLabel,
 } from '@/lib/dates'
 import { deleteTrip, moveActivityToDay, reorderVisibleActivities, sortDayByTime } from '@/lib/repo'
+import { hasCoordinates } from '@/lib/areas'
 import { cn, hexAlpha, pluralize } from '@/lib/utils'
 import { useToday } from '@/hooks/useToday'
 import { useTripWeather } from '@/hooks/useTripWeather'
@@ -291,6 +293,13 @@ export function TripDetailPage() {
   const ideaTotal = ideas?.length ?? 0
   const ideaPlanned =
     ideas?.filter((idea) => idea.activityId && activityIds.has(idea.activityId)).length ?? 0
+  const mappedPlanCount = activities.filter(hasCoordinates).length
+  const mappedIdeaCount =
+    ideas?.filter(
+      (idea) =>
+        (!idea.activityId || !activityIds.has(idea.activityId)) && hasCoordinates(idea),
+    ).length ?? 0
+  const mappedPlaces = mappedPlanCount + mappedIdeaCount
   const isPast = today > trip.endDate
   const destinations = tripDestinations(trip)
   const status = tripCountdownLabel(trip.startDate, trip.endDate, today)
@@ -599,6 +608,39 @@ export function TripDetailPage() {
               : ideaPlanned === 0
                 ? 'None of them have a day yet'
                 : `${ideaPlanned} of ${pluralize(ideaTotal, 'idea')} planned`}
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
+      </Link>
+
+      <Link
+        to={`/trips/${trip.id}/map`}
+        aria-label={`Open map for ${trip.name}`}
+        className="group mt-3 flex items-center gap-3.5 rounded-[26px] border border-fg/[0.09] bg-fg/[0.03] p-4 transition hover:border-fg/[0.16] hover:bg-fg/[0.055]"
+      >
+        <span
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-fg/10"
+          style={{ backgroundColor: hexAlpha(trip.color, 0.16), color: trip.color }}
+        >
+          <MapIcon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="font-display text-base font-extrabold tracking-[-0.02em] text-fg">
+              Trip map
+            </span>
+            <span className="text-[10px] font-extrabold text-muted/60">
+              {mappedPlaces === 0 ? 'Empty' : `${mappedPlaces} pinned`}
+            </span>
+          </span>
+          <span className="mt-0.5 block text-[11px] font-semibold text-muted">
+            {mappedPlaces === 0
+              ? 'Pin places to see the trip'
+              : mappedPlanCount === 0
+                ? `${mappedIdeaCount} to plan`
+                : `${mappedPlanCount} planned${
+                    mappedIdeaCount > 0 ? ` · ${mappedIdeaCount} to plan` : ''
+                  }`}
           </span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />

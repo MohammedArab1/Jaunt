@@ -7,13 +7,19 @@ export interface Coordinates {
 
 export type LocatedIdea = TripIdea & Coordinates
 
-export function isLocatedIdea(idea: TripIdea): idea is LocatedIdea {
+export function hasCoordinates<T extends { latitude?: number; longitude?: number }>(
+  value: T,
+): value is T & Coordinates {
   return (
-    typeof idea.latitude === 'number' &&
-    Number.isFinite(idea.latitude) &&
-    typeof idea.longitude === 'number' &&
-    Number.isFinite(idea.longitude)
+    typeof value.latitude === 'number' &&
+    Number.isFinite(value.latitude) &&
+    typeof value.longitude === 'number' &&
+    Number.isFinite(value.longitude)
   )
+}
+
+export function isLocatedIdea(idea: TripIdea): idea is LocatedIdea {
+  return hasCoordinates(idea)
 }
 
 export function ideaCoordinates(idea: TripIdea): Coordinates | null {
