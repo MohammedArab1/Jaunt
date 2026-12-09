@@ -40,8 +40,6 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ActivityEditor } from '@/components/plan/ActivityEditor'
 import { IdeaSheet } from '@/components/ideas/IdeaSheet'
 import { IdeasAreaView } from '@/components/ideas/IdeasAreaView'
-import { PlanAreaSheet } from '@/components/ideas/PlanAreaSheet'
-import type { IdeaArea } from '@/lib/areas'
 
 function IdeaRow({
   idea,
@@ -153,7 +151,6 @@ export function TripIdeasPage() {
   const [view, setView] = useState<'type' | 'area'>('type')
   const [editing, setEditing] = useState<TripIdea | null>(null)
   const [promoting, setPromoting] = useState<TripIdea | null>(null)
-  const [planningArea, setPlanningArea] = useState<IdeaArea | null>(null)
 
   const trip = useLiveQuery(async () => {
     if (!tripId) return null
@@ -483,13 +480,7 @@ export function TripIdeasPage() {
           />
         </div>
       ) : view === 'area' ? (
-        <IdeasAreaView
-          trip={trip}
-          ideas={unplannedIdeas}
-          onEditIdea={setEditing}
-          onPlanArea={setPlanningArea}
-          onOpenPlan={() => navigate(`/trips/${trip.id}/plan`)}
-        />
+        <IdeasAreaView trip={trip} ideas={unplannedIdeas} onEditIdea={setEditing} />
       ) : groups.length === 0 ? (
         <div className="mt-6 rounded-[26px] border border-fg/[0.08] bg-fg/[0.025] p-6 text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-mint/20 bg-mint/10 text-mint">
@@ -586,14 +577,6 @@ export function TripIdeasPage() {
         />
       ) : null}
 
-      {planningArea ? (
-        <PlanAreaSheet
-          key={planningArea.key}
-          trip={trip}
-          area={planningArea}
-          onClose={() => setPlanningArea(null)}
-        />
-      ) : null}
     </Page>
   )
 }

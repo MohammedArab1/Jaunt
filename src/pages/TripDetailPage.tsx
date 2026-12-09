@@ -15,7 +15,6 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import {
-  AlertTriangle,
   ArrowDownWideNarrow,
   ArrowLeft,
   CalendarDays,
@@ -26,11 +25,9 @@ import {
   Luggage,
   MapPin,
   Pencil,
-  Plane,
   Plus,
   Search,
   Share2,
-  Sparkles,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -56,12 +53,6 @@ import { useToday } from '@/hooks/useToday'
 import { useTripWeather } from '@/hooks/useTripWeather'
 import { useWeatherUnits } from '@/lib/weatherUnits'
 import { tripDestinations } from '@/lib/tripDestinations'
-import {
-  legDestination,
-  legForDate,
-  legsForDate,
-  transitionForDate,
-} from '@/lib/tripLegs'
 import { useProfile } from '@/context/ProfileContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/context/SyncContext'
@@ -73,8 +64,6 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Sheet } from '@/components/ui/Sheet'
 import { PlanList } from '@/components/plan/PlanList'
 import { TripForm } from '@/components/trips/TripForm'
-import { TripLegsCard } from '@/components/trips/TripLegsCard'
-import { TripLegsSheet } from '@/components/trips/TripLegsSheet'
 import { TripMembersSheet } from '@/components/trips/TripMembersSheet'
 import { TripShareSheet } from '@/components/trips/TripShareSheet'
 import { TripWeatherSection } from '@/components/weather/TripWeatherSection'
@@ -200,7 +189,6 @@ export function TripDetailPage() {
   const [weatherUnits] = useWeatherUnits()
 
   const [editOpen, setEditOpen] = useState(false)
-  const [legsOpen, setLegsOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -548,8 +536,6 @@ export function TripDetailPage() {
         </div>
       </section>
 
-      <TripLegsCard trip={trip} onEdit={() => setLegsOpen(true)} />
-
       <Link
         to={`/trips/${trip.id}/packing`}
         aria-label={`Open packing list for ${trip.name}`}
@@ -618,28 +604,6 @@ export function TripDetailPage() {
         <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
       </Link>
 
-      <Link
-        to={`/trips/${trip.id}/plan`}
-        aria-label={`Plan the days for ${trip.name}`}
-        className="group mt-3 flex items-center gap-3.5 rounded-[26px] border border-coral/20 bg-[linear-gradient(135deg,rgba(255,107,74,0.09),rgba(255,255,255,0.015))] p-4 transition hover:border-coral/35 hover:bg-coral/[0.07]"
-      >
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-coral/20 bg-coral/10 text-coral">
-          <Sparkles className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="font-display text-base font-extrabold tracking-[-0.02em] text-fg">
-              Plan the days
-            </span>
-            <span className="text-[10px] font-extrabold text-coral">Draft</span>
-          </span>
-          <span className="mt-0.5 block text-[11px] font-semibold text-muted">
-            See nearby ideas on a map and draft a balanced itinerary
-          </span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-fg" />
-      </Link>
-
       <TripWeatherSection
         trip={trip}
         locations={weather.locations}
@@ -670,20 +634,15 @@ export function TripDetailPage() {
           {dayGroups.map(({ date, activities: dayActivities }, index) => {
             const dayDone = dayActivities.filter((activity) => activity.completed).length
             const dayTimeOrdered = isTimeOrdered(dayActivities)
-            const dayLegs = legsForDate(trip, date)
-            const dayLeg = legForDate(trip, date)
-            const dayDestination = legDestination(trip, dayLeg)
-            const transition = transitionForDate(trip, date)
-            const transitionFrom = legDestination(trip, transition?.from)
-            const transitionTo = legDestination(trip, transition?.to)
-            const dayLegDestinationIds = new Set(dayLegs.map((leg) => leg.destinationId))
-            const mismatchedPlans = dayLegs.length
-              ? dayActivities.filter(
-                  (activity) =>
-                    activity.destinationId && !dayLegDestinationIds.has(activity.destinationId),
-                )
-              : []
-            const showCity = destinations.length > 1 || Boolean(trip.legs?.length)
+            const dayDestinationIds = new Set(
+              dayActivities
+                .map((activity) => activity.destinationId)
+                .filter((destinationId): destinationId is string => Boolean(destinationId)),
+            )
+            const dayDestinationNames = destinations
+              .filter((destination) => dayDestinationIds.has(destination.id))
+              .map((destination) => destination.name)
+            const showCity = destinations.length > 1 && dayDestinationNames.length > 0
             return (
               <section key={date} data-day-date={date}>
                 <DayDropZone date={date}>
@@ -735,32 +694,11 @@ export function TripDetailPage() {
                     </div>
                   </div>
 
-                  {showCity && dayLeg ? (
+                  {showCity ? (
                     <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold text-muted">
-                      {transition ? (
-                        <>
-                          <Plane className="h-3.5 w-3.5 shrink-0 text-sky" />
-                          <span className="text-sky">Travel day</span>
-                          <span className="text-muted/50">·</span>
-                          <span className="truncate text-fg">
-                            {transitionFrom?.name ?? 'Previous city'} → {transitionTo?.name ?? 'Next city'}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <MapPin className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate text-fg">{dayDestination?.name ?? 'Unknown city'}</span>
-                        </>
-                      )}
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate text-fg">{dayDestinationNames.join(' · ')}</span>
                     </div>
-                  ) : null}
-
-                  {showCity && mismatchedPlans.length > 0 ? (
-                    <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold text-sun">
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      {pluralize(mismatchedPlans.length, 'plan')} on this day{' '}
-                      {mismatchedPlans.length === 1 ? 'belongs' : 'belong'} to another city.
-                    </p>
                   ) : null}
 
                   {!isPast ? (
@@ -770,7 +708,6 @@ export function TripDetailPage() {
                       units={weatherUnits}
                       activities={dayActivities}
                       destinations={destinations}
-                      fallbackDestinationId={dayLeg?.destinationId}
                     />
                   ) : null}
 
@@ -812,8 +749,6 @@ export function TripDetailPage() {
       {editOpen ? (
         <TripForm trip={trip} onClose={() => setEditOpen(false)} />
       ) : null}
-
-      {legsOpen ? <TripLegsSheet trip={trip} onClose={() => setLegsOpen(false)} /> : null}
 
       {membersOpen ? (
         <TripMembersSheet

@@ -4,6 +4,10 @@ import { config } from '../config.js'
 
 const router = Router()
 
+const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
+const PHOTON_RETRY_MS = 60_000
+const USER_AGENT = 'Jaunt/1.2 (self-hosted travel planner)'
+
 const limiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 120,
@@ -36,6 +40,18 @@ interface PhotonFeature {
   }
 }
 
+interface NominatimResult {
+  place_id?: number
+  osm_type?: string
+  osm_id?: number
+  lat?: string
+  lon?: string
+  name?: string
+  display_name?: string
+  type?: string
+  class?: string
+}
+
 interface PlaceResult {
   id: string
   name: string
@@ -53,6 +69,13 @@ interface CacheEntry {
 const CACHE_TTL_MS = 10 * 60 * 1000
 const CACHE_MAX_ENTRIES = 250
 const cache = new Map<string, CacheEntry>()
+
+// The public Nominatim service asks for at most one request per second.
+let lastNominatimRequestAt = 0
+let nominatimQueue: Promise<unknown> = Promise.resolve()
+// When Photon is unavailable, skip it briefly instead of waiting on it for
+// every keystroke. The circuit closes again automatically after a minute.
+let photonRetryAt = 0
 
 function clean(value: string | undefined): string | undefined {
   const trimmed = value?.trim()
@@ -111,6 +134,130 @@ function placeFromFeature(feature: PhotonFeature, index: number): PlaceResult | 
   }
 }
 
+function placeFromNominatim(item: NominatimResult, index: number): PlaceResult | null {
+  const latitude = Number(item.lat)
+  const longitude = Number(item.lon)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+
+  const display = clean(item.display_name)
+  const name = clean(item.name) || display?.split(',')[0]?.trim() || 'Place'
+  const addressParts = display?.split(',').map((part) => part.trim()).filter(Boolean) ?? []
+  if (addressParts[0]?.toLowerCase() === name.toLowerCase()) addressParts.shift()
+
+  const id = `${item.osm_type ?? 'n'}${item.osm_id ?? item.place_id ?? index}`
+
+  return {
+    id: id.slice(0, 200),
+    name: name.slice(0, 200),
+    address: addressParts.length > 0 ? addressParts.join(', ').slice(0, 300) : undefined,
+    latitude,
+    longitude,
+    kind: (clean(item.type) ?? clean(item.class))?.slice(0, 80),
+  }
+}
+
+async function searchPhoton(
+  query: string,
+  lat: number | undefined,
+  lng: number | undefined,
+): Promise<PlaceResult[]> {
+  const url = new URL(config.placeSearchUrl)
+  url.searchParams.set('q', query)
+  url.searchParams.set('limit', '8')
+  url.searchParams.set('lang', 'en')
+  if (lat !== undefined && lng !== undefined) {
+    url.searchParams.set('lat', String(lat))
+    url.searchParams.set('lon', String(lng))
+  }
+
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(2_500),
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': USER_AGENT,
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`Photon place search returned ${response.status}`)
+  }
+
+  const data = (await response.json()) as { features?: PhotonFeature[] }
+  return (data.features ?? [])
+    .map((feature, index) => placeFromFeature(feature, index))
+    .filter((place): place is PlaceResult => place !== null)
+}
+
+function scheduleNominatim<T>(task: () => Promise<T>): Promise<T> {
+  const run = nominatimQueue.then(async () => {
+    const wait = Math.max(0, lastNominatimRequestAt + 1_100 - Date.now())
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+    lastNominatimRequestAt = Date.now()
+    return task()
+  })
+  nominatimQueue = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  return run
+}
+
+async function searchNominatim(
+  query: string,
+  lat: number | undefined,
+  lng: number | undefined,
+): Promise<PlaceResult[]> {
+  return scheduleNominatim(async () => {
+    const url = new URL(NOMINATIM_URL)
+    url.searchParams.set('format', 'jsonv2')
+    url.searchParams.set('q', query)
+    url.searchParams.set('limit', '8')
+    url.searchParams.set('addressdetails', '1')
+    url.searchParams.set('accept-language', 'en')
+    if (lat !== undefined && lng !== undefined) {
+      const span = 0.5
+      url.searchParams.set(
+        'viewbox',
+        `${lng - span},${lat + span},${lng + span},${lat - span}`,
+      )
+      url.searchParams.set('bounded', '0')
+    }
+
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(5_000),
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+      },
+    })
+    if (!response.ok) {
+      throw new Error(`Nominatim place search returned ${response.status}`)
+    }
+
+    const data = (await response.json()) as unknown
+    if (!Array.isArray(data)) throw new Error('Nominatim place search returned an invalid response.')
+    return (data as NominatimResult[])
+      .map((item, index) => placeFromNominatim(item, index))
+      .filter((place): place is PlaceResult => place !== null)
+  })
+}
+
+async function searchPlaces(
+  query: string,
+  lat: number | undefined,
+  lng: number | undefined,
+): Promise<PlaceResult[]> {
+  if (Date.now() >= photonRetryAt) {
+    try {
+      return await searchPhoton(query, lat, lng)
+    } catch (error) {
+      photonRetryAt = Date.now() + PHOTON_RETRY_MS
+      console.error('Photon place search failed, trying Nominatim:', error)
+    }
+  }
+
+  return searchNominatim(query, lat, lng)
+}
+
 router.get('/', limiter, async (req, res) => {
   const query = String(req.query.q ?? '').trim().slice(0, 120)
   if (query.length < 2) {
@@ -141,30 +288,7 @@ router.get('/', limiter, async (req, res) => {
   }
 
   try {
-    const url = new URL(config.placeSearchUrl)
-    url.searchParams.set('q', query)
-    url.searchParams.set('limit', '8')
-    url.searchParams.set('lang', 'en')
-    if (lat !== undefined && lng !== undefined) {
-      url.searchParams.set('lat', String(lat))
-      url.searchParams.set('lon', String(lng))
-    }
-
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(8_000),
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'Jaunt/1.2 (self-hosted travel planner)',
-      },
-    })
-    if (!response.ok) {
-      throw new Error(`Place search returned ${response.status}`)
-    }
-
-    const data = (await response.json()) as { features?: PhotonFeature[] }
-    const results = (data.features ?? [])
-      .map((feature, index) => placeFromFeature(feature, index))
-      .filter((place): place is PlaceResult => place !== null)
+    const results = await searchPlaces(query, lat, lng)
 
     if (cache.size >= CACHE_MAX_ENTRIES) {
       const oldest = cache.keys().next().value

@@ -18,7 +18,7 @@ Edit `.env`:
 | `API_REPLICAS` | Number of API containers behind nginx (default `3`). |
 | `PUBLIC_URL` | Public origin used for OAuth redirects (for example `https://jaunt.example.com`). Required only for Google sign-in. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google sign-in credentials. Leave blank to disable Google. |
-| `PLACE_SEARCH_URL` | Optional Photon-compatible place search endpoint (default `https://photon.komoot.io/api`). |
+| `PLACE_SEARCH_URL` | Optional Photon-compatible place search endpoint (default `https://photon.komoot.io/api`). Public Nominatim is used as a fallback when Photon is unavailable. |
 | `WEB_PORT` | Public port for the web app (default `8080`). |
 | `WEB_BIND` | Interface for the web port (default `0.0.0.0`; use `127.0.0.1` behind a Cloudflare Tunnel or another local proxy). |
 | `DB_PORT` | Local-only host port for PostgreSQL development access (default `55432`). |
@@ -84,7 +84,7 @@ Use the `openid`, `email`, and `profile` scopes. While the Google app is in Test
 | `PUBLIC_URL` | api | Public origin used for OAuth redirects. |
 | `GOOGLE_CLIENT_ID` | api | Optional Google OIDC client ID. |
 | `GOOGLE_CLIENT_SECRET` | api | Optional Google OIDC client secret. |
-| `PLACE_SEARCH_URL` | api | Photon-compatible place search endpoint (default `https://photon.komoot.io/api`). |
+| `PLACE_SEARCH_URL` | api | Photon-compatible place search endpoint (default `https://photon.komoot.io/api`). Falls back to public Nominatim. |
 | `WEB_PORT` | web | Public host port (default `8080`). |
 | `WEB_BIND` | web | Interface for the web port (default `0.0.0.0`; use `127.0.0.1` behind a tunnel or proxy). |
 | `DB_PORT` | db | Local-only host port mapped for development (default `55432`). |

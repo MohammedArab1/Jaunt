@@ -731,44 +731,6 @@ test('builds a trip, keeps its plans when deleted, and restores a backup', async
   await expect(page.getByRole('button', { name: 'View Trip plan' })).toBeVisible()
 })
 
-test('sets city dates, marks the changeover day, and edits them later', async ({ page }) => {
-  await onboard(page, 'Route')
-  const start = localDayKey(2)
-  const change = localDayKey(4)
-  const end = localDayKey(6)
-
-  await page.getByRole('link', { name: 'Trips' }).click()
-  await page.getByRole('button', { name: 'New trip' }).click()
-  await page.getByLabel('Trip name').fill('Malaysia run')
-  await page.getByLabel('Destination').fill('Kuala Lumpur')
-  await page.keyboard.press('Enter')
-  await page.getByLabel('Destination').fill('Langkawi')
-  await page.keyboard.press('Enter')
-  await page.locator('#trip-start').fill(start)
-  await page.locator('#trip-end').fill(end)
-  await page.getByLabel('Kuala Lumpur first day').fill(start)
-  await page.getByLabel('Kuala Lumpur last day').fill(change)
-  await page.getByLabel('Langkawi first day').fill(change)
-  await page.getByLabel('Langkawi last day').fill(end)
-  await page.getByRole('button', { name: 'Create trip' }).click()
-
-  await expect(page.getByRole('heading', { name: 'Malaysia run' })).toBeVisible()
-  await expect(page.getByText("Where you'll be", { exact: true })).toBeVisible()
-  await expect(page.getByText('Travel day', { exact: true })).toBeVisible()
-  await expect(page.getByText('Kuala Lumpur', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Langkawi', { exact: true }).first()).toBeVisible()
-
-  await page.reload()
-  await expect(page.getByText('Travel day', { exact: true })).toBeVisible()
-
-  await page.getByRole('button', { name: "Edit where you'll be" }).click()
-  await expect(page.getByRole('heading', { name: "Where you'll be" })).toBeVisible()
-  await page.getByLabel('Langkawi first day').fill(localDayKey(5))
-  await page.getByRole('button', { name: 'Save dates' }).click()
-  await expect(page.getByText('City dates updated.')).toBeVisible()
-  await expect(page.getByText('Travel day', { exact: true })).toBeVisible()
-})
-
 test('builds a packing list, checks items off, and keeps it after reload', async ({ page }) => {
   await onboard(page, 'Packer')
   await createTrip(page, 'Packing trip', localDayKey(2), localDayKey(4))
@@ -872,6 +834,38 @@ test('saves ideas, promotes one to a plan, and frees it when the plan is deleted
   expect(backup.tripIdeas).toHaveLength(2)
 })
 
+test('returns plans to ideas and keeps their details', async ({ page }) => {
+  await onboard(page, 'Returner')
+  await createTrip(page, 'Return trip', localDayKey(2), localDayKey(4))
+
+  await page.getByRole('button', { name: /^Add a plan on/ }).first().click()
+  await page.getByLabel('What is it?').fill('Museum visit')
+  await page.getByLabel('Notes').fill('Closed on Mondays.')
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await page.getByRole('button', { name: 'View Museum visit' }).click()
+
+  await page.getByRole('button', { name: 'Return to ideas' }).click()
+  await expect(page.getByText('Return this plan to ideas?')).toBeVisible()
+  await page.getByRole('button', { name: 'Move to ideas' }).click()
+  await expect(page.getByText('Plan returned to ideas.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View Museum visit' })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Open ideas for Return trip' }).click()
+  await expect(page.getByRole('button', { name: 'Edit Museum visit' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit Museum visit' }).click()
+  await expect(page.getByLabel('Notes')).toHaveValue('Closed on Mondays.')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // Promote the returned idea again, then convert the linked plan back once more.
+  await page.getByRole('button', { name: 'Add Museum visit to a day' }).click()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Open plan Museum visit' }).click()
+  await page.getByRole('button', { name: 'Return to ideas' }).click()
+  await page.getByRole('button', { name: 'Move to ideas' }).click()
+  await expect(page.getByRole('button', { name: 'Open plan Museum visit' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit Museum visit' })).toBeVisible()
+})
+
 test('edits an idea, hides planned ones, and finds ideas in search', async ({ page }) => {
   await onboard(page, 'Planner')
   await createTrip(page, 'Search trip', localDayKey(2), localDayKey(4))
@@ -902,7 +896,7 @@ test('edits an idea, hides planned ones, and finds ideas in search', async ({ pa
   await expect(page.getByRole('link', { name: 'Open idea Taco stand' })).toBeVisible()
 })
 
-test('groups located ideas by area and turns a group into a day', async ({ page }) => {
+test('selects located ideas on the map and adds them to a day', async ({ page }) => {
   await page.route('**/api/places**', async (route) => {
     const url = new URL(route.request().url())
     const query = (url.searchParams.get('q') ?? '').toLowerCase()
@@ -964,21 +958,31 @@ test('groups located ideas by area and turns a group into a day', async ({ page 
   await page.getByRole('option', { name: /Nishiki Market/ }).click()
   await page.getByRole('button', { name: 'Save idea' }).click()
 
-  await page.getByRole('button', { name: 'By area' }).click()
-  await expect(page.getByText(/\+ 1 nearby/)).toBeVisible()
-  await expect(page.getByText(/All within/)).toBeVisible()
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
 
-  await page.getByRole('button', { name: /Make .* a day/ }).click()
-  await expect(page.getByRole('heading', { name: 'Make this a day' })).toBeVisible()
+  await page.getByRole('button', { name: 'By area' }).click()
+  await expect(page.getByRole('region', { name: 'Map of unplanned ideas' })).toBeVisible()
+  await expect(page.locator('.jaunt-map-marker')).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Add Ramen Alley to your selection' }).click()
+  await page.getByRole('button', { name: 'Add Nishiki Market to your selection' }).click()
+  await expect(page.getByText('2 ideas selected')).toBeVisible()
+  await expect(page.getByText(/min walking/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Add 2 ideas to a day' }).click()
+  await expect(page.getByRole('heading', { name: 'Add selected to a day' })).toBeVisible()
   await expect(page.getByText('Best fit')).toBeVisible()
   await page.getByRole('button', { name: /^Add 2 plans to/ }).click()
 
   await expect(page.getByText(/2 ideas added to/)).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText(/Plans removed/)).toBeVisible()
-  await expect(page.getByText(/\+ 1 nearby/)).toBeVisible()
+  await expect(page.locator('.jaunt-map-marker')).toHaveCount(2)
 
-  await page.getByRole('button', { name: /Make .* a day/ }).click()
+  await page.getByRole('button', { name: 'Select Ramen Alley on the map' }).click()
+  await expect(page.getByText('1 idea selected')).toBeVisible()
+  await page.getByRole('button', { name: 'Select Nishiki Market on the map' }).click()
+  await page.getByRole('button', { name: 'Add 2 ideas to a day' }).click()
   await page.getByRole('button', { name: /^Add 2 plans to/ }).click()
   await expect(page.getByText(/2 ideas added to/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Every idea has a day.' })).toBeVisible()
@@ -988,7 +992,7 @@ test('groups located ideas by area and turns a group into a day', async ({ page 
   await expect(page.getByRole('button', { name: 'View Nishiki Market' })).toBeVisible()
 })
 
-test('shows areas on the map and applies an automatic day draft', async ({ page }) => {
+test('groups ideas on the map for a multi-city trip', async ({ page }) => {
   await page.route('**/api/places**', async (route) => {
     const url = new URL(route.request().url())
     const query = (url.searchParams.get('q') ?? '').toLowerCase()
@@ -1023,22 +1027,25 @@ test('shows areas on the map and applies an automatic day draft', async ({ page 
   })
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
 
-  await onboard(page, 'Drafter')
+  await onboard(page, 'Multi')
   await page.getByRole('link', { name: 'Trips' }).click()
   await page.getByRole('button', { name: 'New trip' }).click()
-  await page.getByLabel('Trip name').fill('Kyoto plan')
-  await page.getByLabel('Destination').fill('Kyoto')
+  await page.getByLabel('Trip name').fill('Two cities')
+  await page.getByLabel('Destination').fill('Kuala Lumpur')
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Destination').fill('Langkawi')
   await page.keyboard.press('Enter')
   await page.locator('#trip-start').fill(localDayKey(2))
-  await page.locator('#trip-end').fill(localDayKey(4))
+  await page.locator('#trip-end').fill(localDayKey(5))
   await page.getByRole('button', { name: 'Create trip' }).click()
-  await expect(page.getByRole('heading', { name: 'Kyoto plan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Two cities' })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Open ideas for Kyoto plan' }).click()
+  await page.getByRole('link', { name: 'Open ideas for Two cities' }).click()
   await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
-  await page.getByLabel('Idea').fill('Ramen Alley')
+  await page.getByLabel('Idea', { exact: true }).fill('Ramen Alley')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Edit Ramen Alley' }).click()
+  await page.getByLabel('Location').selectOption({ label: 'Kuala Lumpur' })
   await page.getByLabel('Address or place').fill('Ramen Alley')
   await page.getByRole('option', { name: /Ramen Alley/ }).click()
   await page.getByRole('button', { name: 'Save idea' }).click()
@@ -1047,29 +1054,22 @@ test('shows areas on the map and applies an automatic day draft', async ({ page 
   await page.getByLabel('Idea').fill('Nishiki Market')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Edit Nishiki Market' }).click()
+  await page.getByLabel('Location').selectOption({ label: 'Kuala Lumpur' })
   await page.getByLabel('Address or place').fill('Nishiki Market')
   await page.getByRole('option', { name: /Nishiki Market/ }).click()
   await page.getByRole('button', { name: 'Save idea' }).click()
 
+  await page.getByRole('button', { name: 'By area' }).click()
+  await expect(page.getByRole('region', { name: 'Map of unplanned ideas' })).toBeVisible()
+  await expect(page.locator('.jaunt-map-marker')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Add Ramen Alley to your selection' }).click()
+  await page.getByRole('button', { name: 'Add Nishiki Market to your selection' }).click()
+  await page.getByRole('button', { name: 'Add 2 ideas to a day' }).click()
+
+  await page.getByRole('button', { name: /^Add 2 plans to/ }).click()
+  await expect(page.getByText(/2 ideas added to/)).toBeVisible()
   await page.getByRole('button', { name: 'Back to trip' }).click()
-  await page.getByRole('link', { name: 'Plan the days for Kyoto plan' }).click()
-  await expect(page.getByRole('heading', { name: 'Plan the days' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Map of unplanned areas' })).toBeVisible()
-
-  await page.getByRole('button', { name: 'Draft my days' }).click()
-  await expect(page.getByText('Your draft')).toBeVisible()
-  await expect(page.getByText('1 day · 2 ideas')).toBeVisible()
-  await expect(page.getByText(/Draft · Kyoto/).first()).toBeVisible()
-
-  await page.getByRole('button', { name: 'Apply draft' }).click()
-  await expect(page.getByText(/2 ideas added across 1 day/)).toBeVisible()
-  await expect(page.getByText('Your draft')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Ramen Alley/ }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /Nishiki Market/ }).first()).toBeVisible()
-
-  await page.getByRole('button', { name: 'Back to trip' }).click()
-  await expect(page.getByRole('button', { name: 'View Ramen Alley' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'View Nishiki Market' })).toBeVisible()
+  await expect(page.getByText('Kuala Lumpur', { exact: true }).first()).toBeVisible()
 })
 
 test('opens PDF attachments in the in-app viewer', async ({ page, context }) => {

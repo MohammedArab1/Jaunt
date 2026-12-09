@@ -1,37 +1,44 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, Loader2, MapPin, Plane, Plus, X } from 'lucide-react'
+import { CalendarDays, Loader2, MapPin, Plus, X } from 'lucide-react'
 import type { Activity, Trip } from '@/types'
 import { db } from '@/db'
 import { activityMeta } from '@/lib/activityMeta'
-import { activityEndDate, formatDay, eachDayKey } from '@/lib/dates'
+import { activityEndDate, eachDayKey, formatDay } from '@/lib/dates'
 import {
-  areaWalkLabel,
   distanceBetweenIdeas,
   formatDistance,
   orderIdeasForRoute,
-  type IdeaArea,
+  walkMinutes,
+  type LocatedIdea,
 } from '@/lib/areas'
 import { planIdeasOnDay, deleteActivity } from '@/lib/repo'
-import { transitionForDate, tripLegs } from '@/lib/tripLegs'
+import { tripDestinations } from '@/lib/tripDestinations'
 import { cn, cssVars, getErrorMessage, hexAlpha, pluralize } from '@/lib/utils'
 import { useProfile } from '@/context/ProfileContext'
 import { useToast } from '@/context/ToastContext'
 import { Sheet } from '@/components/ui/Sheet'
 
-interface PlanAreaSheetProps {
+interface PlanIdeasSheetProps {
   trip: Trip
-  area: IdeaArea
+  ideas: LocatedIdea[]
+  destinationId?: string
   onClose: () => void
+  onPlanned?: () => void
 }
 
 interface DayOption {
   date: string
   count: number
-  travel: boolean
 }
 
-export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
+export function PlanIdeasSheet({
+  trip,
+  ideas,
+  destinationId,
+  onClose,
+  onPlanned,
+}: PlanIdeasSheetProps) {
   const { profile } = useProfile()
   const { toast } = useToast()
   const activities = useLiveQuery(
@@ -45,35 +52,30 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const destination = useMemo(
+    () => tripDestinations(trip).find((item) => item.id === destinationId),
+    [destinationId, trip],
+  )
+
   const days = useMemo<DayOption[]>(() => {
-    const explicitLegs = Boolean(trip.legs?.length)
-    const legDays = explicitLegs
-      ? tripLegs(trip)
-          .filter((leg) => leg.destinationId === area.destinationId)
-          .flatMap((leg) => eachDayKey(leg.startDate, leg.endDate))
-      : eachDayKey(trip.startDate, trip.endDate)
-    const unique = [...new Set(legDays)]
-    const daySet = new Set(unique)
+    const tripDays = eachDayKey(trip.startDate, trip.endDate)
+    const daySet = new Set(tripDays)
     const counts = new Map<string, number>()
     for (const activity of activities) {
       for (const date of eachDayKey(activity.date, activityEndDate(activity))) {
         if (daySet.has(date)) counts.set(date, (counts.get(date) ?? 0) + 1)
       }
     }
-    return unique.map((date) => ({
+    return tripDays.map((date) => ({
       date,
       count: counts.get(date) ?? 0,
-      travel: transitionForDate(trip, date) !== null,
     }))
-  }, [activities, area.destinationId, trip])
+  }, [activities, trip.endDate, trip.startDate])
 
   const recommendedDay = useMemo(
     () =>
       days.toSorted(
-        (a, b) =>
-          Number(a.travel) - Number(b.travel) ||
-          a.count - b.count ||
-          a.date.localeCompare(b.date),
+        (a, b) => a.count - b.count || a.date.localeCompare(b.date),
       )[0]?.date ?? '',
     [days],
   )
@@ -88,10 +90,25 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
     }
   }, [dayTouched, days, recommendedDay, selectedDay])
 
-  const selectedIdeas = area.ideas.filter((idea) => !excluded.has(idea.id))
+  const selectedIdeas = ideas.filter((idea) => !excluded.has(idea.id))
   const orderedIdeas = orderIdeasForRoute(selectedIdeas)
-  const excludedIdeas = area.ideas.filter((idea) => excluded.has(idea.id))
+  const excludedIdeas = ideas.filter((idea) => excluded.has(idea.id))
   const selectedDayOption = days.find((day) => day.date === selectedDay)
+  const routeDistance = orderedIdeas.reduce(
+    (total, idea, index) =>
+      index === 0 ? 0 : total + distanceBetweenIdeas(orderedIdeas[index - 1], idea),
+    0,
+  )
+  const hasLongJump = orderedIdeas.some(
+    (idea, index) =>
+      index > 0 && distanceBetweenIdeas(orderedIdeas[index - 1], idea) > 50_000,
+  )
+  const routeLabel =
+    orderedIdeas.length <= 1
+      ? 'Single stop'
+      : hasLongJump
+        ? `${pluralize(orderedIdeas.length, 'stop')} · multiple cities`
+        : `${pluralize(orderedIdeas.length, 'stop')} · ≈ ${walkMinutes(routeDistance)} min walking`
 
   const toggleIdea = (id: string) => {
     setExcluded((current) => {
@@ -111,7 +128,7 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
         profileId: profile.id,
         tripId: trip.id,
         date: selectedDay,
-        destinationId: area.destinationId,
+        destinationId,
         ideas: orderedIdeas,
       })
       if (created.length === 0) {
@@ -140,6 +157,7 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
           },
         },
       )
+      onPlanned?.()
       onClose()
     } catch (cause) {
       setError(getErrorMessage(cause))
@@ -151,8 +169,10 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
     <Sheet
       open
       onOpenChange={(open) => !open && !busy && onClose()}
-      title="Make this a day"
-      description={`${pluralize(area.ideas.length, 'place')} around ${area.label} · ${area.destinationName}`}
+      title="Add selected to a day"
+      description={`${pluralize(ideas.length, 'idea')}${
+        destination ? ` in ${destination.name}` : ''
+      }`}
       footer={
         <div className="flex gap-2.5">
           <button type="button" className="btn btn-secondary px-6" onClick={onClose} disabled={busy}>
@@ -168,7 +188,10 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
             {busy
               ? 'Adding…'
               : selectedDay
-                ? `Add ${pluralize(orderedIdeas.length, 'plan')} to ${formatDay(selectedDay, 'EEE, MMM d')}`
+                ? `Add ${pluralize(orderedIdeas.length, 'plan')} to ${formatDay(
+                    selectedDay,
+                    'EEE, MMM d',
+                  )}`
                 : 'Pick a day'}
           </button>
         </div>
@@ -185,16 +208,16 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
         ) : null}
 
         <div className="rounded-2xl border border-fg/[0.08] bg-fg/[0.025] p-3.5">
-          <p className="text-xs font-extrabold text-fg">{areaWalkLabel(area)}</p>
+          <p className="text-xs font-extrabold text-fg">{routeLabel}</p>
           <p className="mt-1 text-[11px] font-medium leading-relaxed text-muted">
-            Jaunt keeps the group together and orders the stops by walking distance. You can change
-            the order or add times later.
+            Stops are ordered by walking distance. You can remove any you don’t want; add times
+            later.
           </p>
         </div>
 
         {days.length === 0 ? (
           <p className="rounded-2xl border border-sun/20 bg-sun/[0.06] px-3.5 py-3 text-[11px] font-bold leading-relaxed text-sun">
-            Add dates for {area.destinationName} on the trip page before making this a day.
+            This trip has no days to plan. Check its start and end dates on the trip page.
           </p>
         ) : (
           <>
@@ -229,12 +252,6 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
                       </span>
                       <span className="mt-0.5 flex items-center gap-1 text-[9px] font-bold text-muted">
                         {day.count === 0 ? 'Open day' : pluralize(day.count, 'plan')}
-                        {day.travel ? (
-                          <span className="inline-flex items-center gap-0.5 text-sky">
-                            <Plane className="h-2.5 w-2.5" />
-                            Travel
-                          </span>
-                        ) : null}
                       </span>
                       {recommended ? (
                         <span className="absolute right-2 top-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.06em] text-mint">
@@ -245,19 +262,13 @@ export function PlanAreaSheet({ trip, area, onClose }: PlanAreaSheetProps) {
                   )
                 })}
               </div>
-              {!trip.legs?.length && trip.destinations && trip.destinations.length > 1 ? (
-                <p className="mt-2 text-[10px] font-medium leading-relaxed text-muted/60">
-                  City dates are not set, so every trip day is available. Add them to keep this group
-                  in the right city.
-                </p>
-              ) : null}
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between gap-3">
                 <p className="field-label mb-0">Stops</p>
                 <span className="text-[10px] font-extrabold text-muted/60">
-                  {orderedIdeas.length} of {area.ideas.length}
+                  {orderedIdeas.length} of {ideas.length}
                 </span>
               </div>
 

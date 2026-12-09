@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Lightbulb,
   Loader2,
   MapPin,
   Pencil,
@@ -28,7 +29,7 @@ import {
   formatDay,
   todayKey,
 } from '@/lib/dates'
-import { deleteActivity, setActivityCompleted } from '@/lib/repo'
+import { deleteActivity, returnActivityToIdea, setActivityCompleted } from '@/lib/repo'
 import { copyText, cssVars, hexAlpha, safeExternalUrl, safeHostname } from '@/lib/utils'
 import { useToast } from '@/context/ToastContext'
 import { Sheet } from '@/components/ui/Sheet'
@@ -60,6 +61,7 @@ export function ActivityDetail({ activityId, onClose, onEdit, returnFocusTo }: A
   )
   const [viewer, setViewer] = useState<Attachment | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmIdea, setConfirmIdea] = useState(false)
   const [busy, setBusy] = useState(false)
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -123,11 +125,33 @@ export function ActivityDetail({ activityId, onClose, onEdit, returnFocusTo }: A
     }
   }
 
+  const returnToIdea = async () => {
+    setBusy(true)
+    try {
+      const idea = await returnActivityToIdea(activity.id)
+      if (!idea) throw new Error('This plan has no trip to return to.')
+      toast('Plan returned to ideas.', 'success')
+      onClose()
+    } catch {
+      toast('Could not return that plan to ideas.', 'error')
+      setBusy(false)
+    }
+  }
+
   const copyConfirmation = async () => {
     if (!activity.confirmation) return
     const copied = await copyText(activity.confirmation)
     toast(copied ? 'Confirmation number copied.' : 'Could not copy the number.', copied ? 'success' : 'error')
   }
+
+  const hasPlanOnlyDetails =
+    Boolean(
+      activity.startTime ||
+        activity.endTime ||
+        activity.timeSlot ||
+        activity.endDate ||
+        activity.confirmation,
+    ) || attachments.length > 0
 
   return (
     <>
@@ -162,33 +186,75 @@ export function ActivityDetail({ activityId, onClose, onEdit, returnFocusTo }: A
                 </button>
               </div>
             </div>
+          ) : confirmIdea ? (
+            <div className="space-y-2.5">
+              <p className="text-sm font-bold text-fg">Return this plan to ideas?</p>
+              <p className="text-[11px] font-medium leading-relaxed text-muted">
+                It will leave the itinerary and appear in Ideas with its name, type, place, link, and
+                notes.
+                {hasPlanOnlyDetails
+                  ? ' Times, confirmation numbers, and ticket files can’t be kept on an idea, so they’ll be removed.'
+                  : ''}
+              </p>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  className="btn btn-secondary flex-1"
+                  onClick={() => setConfirmIdea(false)}
+                  disabled={busy}
+                >
+                  Keep it as a plan
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary flex-1"
+                  onClick={() => void returnToIdea()}
+                  disabled={busy}
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
+                  Move to ideas
+                </button>
+              </div>
+            </div>
           ) : (
-            <div className="flex gap-2.5">
-              <button type="button" className="btn btn-primary flex-1" onClick={() => onEdit(activity)}>
-                <Pencil className="h-4 w-4" />
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => void toggleDone()}
-                aria-label={activity.completed ? 'Mark this plan as not done' : 'Mark this plan as done'}
-                className="btn btn-secondary flex-1 px-3"
-              >
-                {activity.completed ? (
-                  <Undo2 className="h-4 w-4 text-muted" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4 text-muted" />
-                )}
-                {activity.completed ? 'Undo' : 'Done'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="btn-icon text-muted hover:text-punch"
-                aria-label="Delete plan"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+            <div className="space-y-2.5">
+              <div className="flex gap-2.5">
+                <button type="button" className="btn btn-primary flex-1" onClick={() => onEdit(activity)}>
+                  <Pencil className="h-4 w-4" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleDone()}
+                  aria-label={activity.completed ? 'Mark this plan as not done' : 'Mark this plan as done'}
+                  className="btn btn-secondary flex-1 px-3"
+                >
+                  {activity.completed ? (
+                    <Undo2 className="h-4 w-4 text-muted" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 text-muted" />
+                  )}
+                  {activity.completed ? 'Undo' : 'Done'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="btn-icon text-muted hover:text-punch"
+                  aria-label="Delete plan"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              {activity.tripId ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmIdea(true)}
+                  className="btn btn-secondary h-10 w-full text-[11px]"
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  Return to ideas
+                </button>
+              ) : null}
             </div>
           )
         }

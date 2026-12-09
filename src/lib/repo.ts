@@ -7,7 +7,6 @@ import type {
   Trip,
   TripDestination,
   TripIdea,
-  TripLeg,
 } from '@/types'
 import { newId } from './id'
 import { PACKING_ESSENTIALS } from './packing'
@@ -175,6 +174,92 @@ export async function deleteActivity(id: string): Promise<void> {
     },
   )
   emitLocalChange()
+}
+
+/**
+ * Take a plan off the itinerary and return it to the trip's idea pool.
+ * An existing linked idea is refreshed from the plan; a plan without one
+ * becomes a new idea. The plan record and its ticket files are removed.
+ */
+export async function returnActivityToIdea(activityId: string): Promise<TripIdea | null> {
+  const returned: TripIdea[] = []
+
+  await db.transaction(
+    'rw',
+    [db.activities, db.attachments, db.files, db.tripIdeas, db.profiles, db.deletions],
+    async () => {
+      const activity = await db.activities.get(activityId)
+      if (!activity || !activity.tripId) return
+
+      const now = Date.now()
+      const linkedIdeas = await db.tripIdeas.where('activityId').equals(activityId).toArray()
+      const existing = linkedIdeas[0]
+      const fields = {
+        destinationId: activity.destinationId,
+        name: activity.name.trim() || activity.name,
+        type: activity.type,
+        location: activity.location?.trim() || undefined,
+        latitude: activity.latitude,
+        longitude: activity.longitude,
+        placeId: activity.placeId,
+        url: activity.url,
+        notes: activity.notes?.trim() || undefined,
+      }
+
+      if (existing) {
+        let sortOrder = existing.sortOrder
+        if (existing.type !== fields.type) {
+          const siblings = await db.tripIdeas.where('tripId').equals(activity.tripId).toArray()
+          sortOrder = nextIdeaSortOrder(
+            siblings.filter((sibling) => sibling.id !== existing.id),
+            fields.type,
+          )
+        }
+
+        const idea: TripIdea = {
+          ...existing,
+          ...fields,
+          sortOrder,
+          activityId: undefined,
+          dirty: true,
+          updatedAt: now,
+        }
+        await db.tripIdeas.put(idea)
+        returned.push(idea)
+
+        for (const duplicate of linkedIdeas.slice(1)) {
+          await db.tripIdeas.update(duplicate.id, {
+            activityId: undefined,
+            dirty: true,
+            updatedAt: now,
+          })
+        }
+      } else {
+        const siblings = await db.tripIdeas.where('tripId').equals(activity.tripId).toArray()
+        const idea: TripIdea = {
+          id: newId(),
+          profileId: activity.profileId,
+          tripId: activity.tripId,
+          ...fields,
+          sortOrder: nextIdeaSortOrder(siblings, activity.type),
+          createdAt: now,
+          updatedAt: now,
+          dirty: true,
+        }
+        await db.tripIdeas.add(idea)
+        returned.push(idea)
+      }
+
+      const attachments = await db.attachments.where('activityId').equals(activityId).toArray()
+      await db.files.bulkDelete(attachments.map((attachment) => attachment.id))
+      await db.attachments.bulkDelete(attachments.map((attachment) => attachment.id))
+      await db.activities.delete(activityId)
+      await queueDeletion(activity.profileId, 'activity', activityId)
+    },
+  )
+
+  if (returned.length > 0) emitLocalChange()
+  return returned[0] ?? null
 }
 
 export async function reorderDay(profileId: string, date: string, orderedIds: string[]): Promise<void> {
@@ -559,83 +644,6 @@ export async function linkIdeaToActivity(ideaId: string, activityId: string): Pr
   emitLocalChange()
 }
 
-export interface PlanDayAssignment {
-  date: string
-  destinationId?: string
-  ideas: TripIdea[]
-}
-
-export async function planIdeaAssignments(input: {
-  profileId: string
-  tripId: string
-  assignments: PlanDayAssignment[]
-}): Promise<Activity[]> {
-  const now = Date.now()
-  const created: Activity[] = []
-
-  await db.transaction('rw', [db.activities, db.tripIdeas], async () => {
-    const dayOrders = new Map<string, number>()
-    const seenIdeas = new Set<string>()
-
-    for (const assignment of input.assignments) {
-      let sortOrder = dayOrders.get(assignment.date)
-      if (sortOrder === undefined) {
-        const siblings = await db.activities
-          .where('[profileId+date]')
-          .equals([input.profileId, assignment.date])
-          .toArray()
-        sortOrder =
-          siblings.reduce((highest, activity) => Math.max(highest, activity.sortOrder), -1) + 1
-      }
-
-      for (const idea of assignment.ideas) {
-        if (seenIdeas.has(idea.id)) continue
-        seenIdeas.add(idea.id)
-
-        const current = await db.tripIdeas.get(idea.id)
-        if (!current || current.activityId || current.tripId !== input.tripId) continue
-        const destinationId = current.destinationId ?? assignment.destinationId
-
-        const activity: Activity = {
-          id: newId(),
-          profileId: input.profileId,
-          tripId: input.tripId,
-          destinationId,
-          name: current.name,
-          date: assignment.date,
-          location: current.location,
-          latitude: current.latitude,
-          longitude: current.longitude,
-          placeId: current.placeId,
-          type: current.type,
-          notes: current.notes,
-          url: current.url,
-          completed: false,
-          sortOrder,
-          createdAt: now,
-          updatedAt: now,
-          dirty: true,
-        }
-
-        await db.activities.add(activity)
-        await db.tripIdeas.update(current.id, {
-          activityId: activity.id,
-          destinationId,
-          dirty: true,
-          updatedAt: now,
-        })
-        created.push(activity)
-        sortOrder += 1
-      }
-
-      dayOrders.set(assignment.date, sortOrder)
-    }
-  })
-
-  if (created.length > 0) emitLocalChange()
-  return created
-}
-
 export async function planIdeasOnDay(input: {
   profileId: string
   tripId: string
@@ -643,11 +651,56 @@ export async function planIdeasOnDay(input: {
   destinationId?: string
   ideas: TripIdea[]
 }): Promise<Activity[]> {
-  return planIdeaAssignments({
-    profileId: input.profileId,
-    tripId: input.tripId,
-    assignments: [{ date: input.date, destinationId: input.destinationId, ideas: input.ideas }],
+  const now = Date.now()
+  const created: Activity[] = []
+
+  await db.transaction('rw', [db.activities, db.tripIdeas], async () => {
+    const siblings = await db.activities
+      .where('[profileId+date]')
+      .equals([input.profileId, input.date])
+      .toArray()
+    let sortOrder = siblings.reduce((highest, activity) => Math.max(highest, activity.sortOrder), -1) + 1
+
+    for (const idea of input.ideas) {
+      const current = await db.tripIdeas.get(idea.id)
+      if (!current || current.activityId || current.tripId !== input.tripId) continue
+      const destinationId = current.destinationId ?? input.destinationId
+
+      const activity: Activity = {
+        id: newId(),
+        profileId: input.profileId,
+        tripId: input.tripId,
+        destinationId,
+        name: current.name,
+        date: input.date,
+        location: current.location,
+        latitude: current.latitude,
+        longitude: current.longitude,
+        placeId: current.placeId,
+        type: current.type,
+        notes: current.notes,
+        url: current.url,
+        completed: false,
+        sortOrder,
+        createdAt: now,
+        updatedAt: now,
+        dirty: true,
+      }
+
+      await db.activities.add(activity)
+      await db.tripIdeas.update(current.id, {
+        activityId: activity.id,
+        destinationId,
+        dirty: true,
+        updatedAt: now,
+      })
+      created.push(activity)
+      sortOrder += 1
+    }
   })
+
+  if (created.length > 0) emitLocalChange()
+  return created
 }
 
 export async function deleteTripIdea(id: string): Promise<void> {
@@ -666,7 +719,6 @@ export async function createTrip(input: {
   name: string
   destination?: string
   destinations?: TripDestination[]
-  legs?: TripLeg[]
   startDate: string
   endDate: string
   color: string
@@ -680,7 +732,6 @@ export async function createTrip(input: {
     name: input.name,
     destination: input.destination,
     destinations: input.destinations,
-    legs: input.legs,
     startDate: input.startDate,
     endDate: input.endDate,
     color: input.color,
@@ -699,17 +750,6 @@ export async function createTrip(input: {
 
 export async function updateTrip(trip: Trip): Promise<void> {
   await db.trips.put({ ...trip, dirty: true, updatedAt: Date.now() })
-  emitLocalChange()
-}
-
-/**
- * City dates are trip content: both the owner and accepted members can edit
- * them. The sync API only accepts this field from members.
- */
-export async function updateTripLegs(tripId: string, legs: TripLeg[]): Promise<void> {
-  const trip = await db.trips.get(tripId)
-  if (!trip) return
-  await db.trips.put({ ...trip, legs, dirty: true, updatedAt: Date.now() })
   emitLocalChange()
 }
 

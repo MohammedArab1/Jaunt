@@ -43,25 +43,12 @@ export interface TripDestination {
   timezone?: string
 }
 
-/**
- * A stretch of the trip spent in one destination. Dates are inclusive and a
- * one-day overlap between consecutive legs is treated as a changeover day.
- * Legs are planning intent, not bookings.
- */
-export interface TripLeg {
-  id: string
-  destinationId: string
-  startDate: string
-  endDate: string
-}
-
 export interface Trip {
   id: string
   profileId: string
   name: string
   destination?: string
   destinations?: TripDestination[]
-  legs?: TripLeg[]
   startDate: string
   endDate: string
   color: string
@@ -234,7 +221,6 @@ export interface SyncTrip {
   name: string
   destination?: string | null
   destinations?: TripDestination[] | null
-  legs?: TripLeg[] | null
   startDate: string
   endDate: string
   color: string

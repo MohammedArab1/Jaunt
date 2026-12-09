@@ -7,13 +7,6 @@ import { TRIP_COLORS, TRIP_EMOJIS } from '@/lib/palette'
 import { createTrip, updateTrip } from '@/lib/repo'
 import { focusField } from '@/lib/forms'
 import { tripDestinations } from '@/lib/tripDestinations'
-import {
-  completeLegDrafts,
-  legDraftsFromTrip,
-  syncLegDrafts,
-  validateLegDrafts,
-  type TripLegDraft,
-} from '@/lib/tripLegs'
 import { cn, getErrorMessage, hexAlpha } from '@/lib/utils'
 import { useProfile } from '@/context/ProfileContext'
 import { useToast } from '@/context/ToastContext'
@@ -21,7 +14,6 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Field } from '@/components/ui/Field'
 import { DateInput } from '@/components/ui/DateInput'
 import { DestinationCombobox } from '@/components/trips/DestinationCombobox'
-import { TripLegsEditor } from '@/components/trips/TripLegsEditor'
 
 interface TripFormProps {
   trip?: Trip
@@ -38,9 +30,6 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
   const { toast } = useToast()
   const [name, setName] = useState(trip?.name ?? '')
   const [destinations, setDestinations] = useState<TripDestination[]>(() => initialDestinations(trip))
-  const [legs, setLegs] = useState<TripLegDraft[]>(() =>
-    trip ? legDraftsFromTrip(trip) : [],
-  )
   const [startDate, setStartDate] = useState(trip?.startDate ?? todayKey())
   const [endDate, setEndDate] = useState(trip?.endDate ?? dateKey(addDays(new Date(), 2)))
   const [color, setColor] = useState(trip?.color ?? TRIP_COLORS[0])
@@ -56,7 +45,6 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
 
   const updateDestinations = (next: TripDestination[]) => {
     setDestinations(next)
-    setLegs((current) => syncLegDrafts(next, current))
   }
 
   const save = async () => {
@@ -85,21 +73,12 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
       return
     }
 
-    const cityLegs = destinations.length > 1 ? completeLegDrafts(legs) : []
-    const legError =
-      destinations.length > 1 ? validateLegDrafts(legs, destinations, startDate, endDate) : null
-    if (legError) {
-      fail(legError)
-      return
-    }
-
     setBusy(true)
     try {
       const fields = {
         name: name.trim(),
         destination: destination || undefined,
         destinations,
-        legs: cityLegs,
         startDate,
         endDate,
         color,
@@ -113,12 +92,7 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
         onClose()
       } else {
         const created = await createTrip({ profileId: profile.id, ...fields })
-        toast(
-          destinations.length > 1 && cityLegs.length === 0
-            ? 'Trip created. Add city dates when you know them.'
-            : 'Trip created. Time to fill the days.',
-          'success',
-        )
+        toast('Trip created. Time to fill the days.', 'success')
         onClose()
         onSaved?.(created)
       }
@@ -216,26 +190,6 @@ export function TripForm({ trip, onClose, onSaved }: TripFormProps) {
           <p className="-mt-3 text-[11px] font-bold text-muted/60">
             {formatDay(startDate, 'EEE, MMM d')} → {formatDay(endDate, 'EEE, MMM d')}
           </p>
-        ) : null}
-
-        {destinations.length > 1 ? (
-          <section className="rounded-[24px] border border-fg/[0.08] bg-fg/[0.025] p-4">
-            <div className="mb-3">
-              <p className="field-label mb-0">Where you&apos;ll be</p>
-              <p className="mt-1 text-[11px] font-medium leading-relaxed text-muted/70">
-                Rough dates are fine — this isn&apos;t a booking. Jaunt uses them to keep each
-                day in the right city.
-              </p>
-            </div>
-            <TripLegsEditor
-              idPrefix="trip-form"
-              destinations={destinations}
-              tripStart={startDate}
-              tripEnd={endDate}
-              drafts={legs}
-              onChange={setLegs}
-            />
-          </section>
         ) : null}
 
         <div>

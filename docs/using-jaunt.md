@@ -17,7 +17,7 @@ Google-only accounts can add a password in Settings so they can also sign in wit
 Any account owner can open a trip → **People** → invite another user by email. Invitations require the other person to already have a Jaunt account; nothing is sent by email. Instead, pending invitations appear on their **Trips** page the next time they open it. They can accept or decline.
 
 - **Owners** can edit trip details, invite/remove people, and delete the trip.
-- **Members** can view the trip and add, edit, complete, reorder, or delete plans and ticket files. They can also edit the rough city dates in **Where you’ll be**, but cannot change the trip’s name, main dates, destinations, or manage members.
+- **Members** can view the trip and add, edit, complete, reorder, or delete plans and ticket files. They cannot change the trip’s name, main dates, destinations, or manage members.
 - **Ideas are shared.** Everyone on the trip can add, edit, and remove ideas, and promote them to plans.
 - **Packing lists are personal.** Everyone on the trip can select and view each other’s lists, but only the list owner can add, check off, edit, or remove items. A traveler’s list is removed if they leave or are removed from the trip.
 - Members can leave a shared trip from the People sheet.
@@ -43,7 +43,7 @@ For privacy, public pages deliberately **do not** include trip/plan/idea notes, 
 - State-changing API requests require a same-origin fetch header and a matching `Origin`, in addition to `SameSite=Lax` cookies.
 - Activity links are restricted to `http` and `https` URLs before they are stored or rendered.
 - Attachment downloads force non-image/non-PDF content types to download as octet-stream, so uploaded files cannot execute as app-origin HTML.
-- Place search sends the typed query (and the selected city’s coordinates as a search bias) to the configured Photon endpoint. The default is the public Photon service; self-hosters can point `PLACE_SEARCH_URL` at their own instance.
+- Place search sends the typed query (and the selected city’s coordinates as a search bias) to the configured Photon endpoint. The default is the public Photon service, with public Nominatim as a fallback if Photon is unavailable; self-hosters can point `PLACE_SEARCH_URL` at their own instance.
 
 Change or set your password from **Settings → Sign-in & security**. Because there is no reset email, **store your password safely**. If you lose it, an administrator with database access can help; there is no self-service recovery. Google-only accounts can still sign in with Google.
 

@@ -10,9 +10,9 @@ It works two ways: signed in with Google or an email and password, with trips an
 
 - **Today, automatically** — the dashboard opens on the current day with an “up next” card, countdown, progress, and every active trip.
 - **Google sign-in** — sign in with Google, or use an email and password and connect Google later from Settings.
-- **Trips and plans** — multi-day trips, multi-city destinations with rough dates for each city, a map and automatic day drafts, day-part or exact times, drag-to-reorder and move plans between days, and a calendar view.
+- **Trips and plans** — multi-day trips, multi-city destinations, a map for grouping ideas into days, day-part or exact times, drag-to-reorder and move plans between days, and a calendar view.
 - **Offline-first** — plans and edits are saved locally in IndexedDB and sync when you reconnect.
-- **Tickets, ideas, and packing lists** — attach photos and PDFs to plans, keep a list of places that don't have a day yet, group nearby ideas into a day, and keep a personal packing list for each traveler.
+- **Tickets, ideas, and packing lists** — attach photos and PDFs to plans, keep a list of places that don't have a day yet, pick them on a map to build a day, and keep a personal packing list for each traveler.
 - **Weather for every stop** — forecasts, historical weather, and climate averages for each destination.
 - **Sharing** — invite other accounts to a trip, or publish a read-only itinerary link without exposing notes, confirmations, or tickets.
 - **Installable PWA** — a proper home-screen app with offline caching and update prompts.

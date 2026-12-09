@@ -67,6 +67,7 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
     }
 
     let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
     setError(null)
     setOpen(false)
@@ -79,6 +80,7 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
           nearLat !== undefined && nearLng !== undefined
             ? { latitude: nearLat, longitude: nearLng }
             : undefined,
+          controller.signal,
         )
         if (cancelled) return
         setOptions(response.results)
@@ -102,6 +104,7 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
 
     return () => {
       cancelled = true
+      controller.abort()
       window.clearTimeout(timer)
     }
   }, [nearLat, nearLng, pinned, query, value.location])
@@ -238,7 +241,9 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
       </p>
 
       {error ? (
-        <p className="mt-1 text-[10px] font-medium leading-relaxed text-sun">{error}</p>
+        <p role="status" className="mt-1 text-[10px] font-medium leading-relaxed text-sun">
+          {error}
+        </p>
       ) : null}
 
       {open && query.trim().length >= 2 ? (

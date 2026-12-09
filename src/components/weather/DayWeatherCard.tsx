@@ -28,14 +28,12 @@ export function DayWeatherCard({
   units,
   activities,
   destinations,
-  fallbackDestinationId,
 }: {
   locations: WeatherLocation[]
   date: string
   units: WeatherUnits
   activities: Activity[]
   destinations: TripDestination[]
-  fallbackDestinationId?: string
 }) {
   const destinationById = new Map(destinations.map((destination) => [destination.id, destination]))
   const orderedIds: string[] = []
@@ -44,12 +42,8 @@ export function DayWeatherCard({
     if (!orderedIds.includes(activity.destinationId)) orderedIds.push(activity.destinationId)
   }
 
-  if (orderedIds.length === 0) {
-    if (fallbackDestinationId && destinationById.has(fallbackDestinationId)) {
-      orderedIds.push(fallbackDestinationId)
-    } else if (destinations.length === 1) {
-      orderedIds.push(destinations[0].id)
-    }
+  if (orderedIds.length === 0 && destinations.length === 1) {
+    orderedIds.push(destinations[0].id)
   }
 
   const items = orderedIds.flatMap((destinationId) => {

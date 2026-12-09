@@ -34,10 +34,11 @@ interface RequestOptions {
   method?: string
   body?: unknown
   timeoutMs?: number
+  signal?: AbortSignal
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, timeoutMs } = options
+  const { method = 'GET', body, timeoutMs, signal } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   let payload: BodyInit | undefined
 
@@ -58,9 +59,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       headers,
       body: payload,
       credentials: 'same-origin',
-      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+      signal: signal ?? (timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined),
     })
   } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error
     if (error instanceof Error && error.name === 'TimeoutError') {
       throw new ApiUnavailableError('The server took too long to respond.')
     }
@@ -130,14 +132,19 @@ export const api = {
       timeoutMs: 8_000,
     }),
 
-  places: (query: string, near?: { latitude?: number; longitude?: number }) => {
+  places: (
+    query: string,
+    near?: { latitude?: number; longitude?: number },
+    signal?: AbortSignal,
+  ) => {
     const params = new URLSearchParams({ q: query })
     if (near?.latitude !== undefined && near.longitude !== undefined) {
       params.set('lat', String(near.latitude))
       params.set('lng', String(near.longitude))
     }
     return request<PlaceSearchResponse>(`/api/places?${params.toString()}`, {
-      timeoutMs: 8_000,
+      timeoutMs: 10_000,
+      signal,
     })
   },
 

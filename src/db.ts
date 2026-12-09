@@ -100,6 +100,28 @@ class JauntDB extends Dexie {
       deletions: '++id, profileId, entity, entityId',
       syncMeta: 'key',
     })
+
+    this.version(7)
+      .stores({
+        profiles: 'id, createdAt, kind',
+        trips: 'id, profileId, startDate, endDate',
+        activities: 'id, profileId, tripId, date, completed, [profileId+date], [profileId+tripId]',
+        packingItems: 'id, profileId, tripId, ownerUserId, [profileId+tripId]',
+        tripIdeas: 'id, profileId, tripId, activityId, [profileId+tripId]',
+        attachments: 'id, activityId, profileId, [profileId+activityId]',
+        files: 'id',
+        weatherCache: 'key, profileId, tripId',
+        deletions: '++id, profileId, entity, entityId',
+        syncMeta: 'key',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('trips')
+          .toCollection()
+          .modify((trip: Trip & { legs?: unknown }) => {
+            delete trip.legs
+          })
+      })
   }
 }
 
