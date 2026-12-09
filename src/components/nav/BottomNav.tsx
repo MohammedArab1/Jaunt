@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Luggage, Plus, Settings2, Sun } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useActivityViews } from '@/context/ActivityViews'
@@ -7,7 +7,9 @@ import { cn } from '@/lib/utils'
 
 const HIDE_AFTER_PX = 28
 const TOP_SNAP_PX = 8
-const BOTTOM_SNAP_PX = 2
+const BOTTOM_SNAP_PX = 24
+const HIDE_DELAY_MS = 120
+const DIRECTION_EPSILON_PX = 0.5
 
 const items = [
   { to: '/', label: 'Today', icon: Sun },
@@ -40,49 +42,95 @@ export function BottomNav() {
   const { keyboardOpen } = useKeyboardViewport()
   const { pathname } = useLocation()
   const [hidden, setHidden] = useState(false)
+  const hiddenRef = useRef(false)
   const anchorYRef = useRef(0)
+  const lastYRef = useRef(0)
+  const hideTimerRef = useRef<number | null>(null)
   const keyboardWasOpenRef = useRef(false)
 
+  const setNavHidden = useCallback((next: boolean) => {
+    if (hiddenRef.current === next) return
+    hiddenRef.current = next
+    setHidden(next)
+  }, [])
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current)
+      hideTimerRef.current = null
+    }
+  }, [])
+
+  const showNav = useCallback(() => {
+    clearHideTimer()
+    setNavHidden(false)
+  }, [clearHideTimer, setNavHidden])
+
+  const scheduleHide = useCallback(() => {
+    if (hideTimerRef.current !== null) return
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null
+      anchorYRef.current = window.scrollY
+      setNavHidden(true)
+    }, HIDE_DELAY_MS)
+  }, [setNavHidden])
+
   useEffect(() => {
-    if (keyboardWasOpenRef.current && !keyboardOpen) {
-      setHidden(false)
+    if (keyboardOpen) {
+      clearHideTimer()
+    } else if (keyboardWasOpenRef.current) {
+      showNav()
       anchorYRef.current = window.scrollY
     }
     keyboardWasOpenRef.current = keyboardOpen
-  }, [keyboardOpen])
+  }, [clearHideTimer, keyboardOpen, showNav])
 
   useEffect(() => {
-    setHidden(false)
+    showNav()
     anchorYRef.current = window.scrollY
-  }, [pathname])
+    lastYRef.current = window.scrollY
+  }, [pathname, showNav])
 
   useEffect(() => {
+    lastYRef.current = window.scrollY
     let frame = 0
 
     const update = () => {
       frame = 0
       const y = window.scrollY
+      const step = y - lastYRef.current
+      lastYRef.current = y
 
       if (y <= TOP_SNAP_PX) {
         anchorYRef.current = y
-        setHidden(false)
+        showNav()
         return
       }
 
       const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
       if (y >= maxY - BOTTOM_SNAP_PX) {
         anchorYRef.current = y
-        setHidden(false)
+        showNav()
         return
       }
 
-      const delta = y - anchorYRef.current
-      if (delta >= HIDE_AFTER_PX) {
-        anchorYRef.current = y
-        setHidden(false)
-      } else if (delta <= -HIDE_AFTER_PX) {
-        anchorYRef.current = y
-        setHidden(true)
+      if (step > DIRECTION_EPSILON_PX) {
+        // Any downward movement cancels a pending hide, so a fast scroll
+        // settling or bouncing cannot flicker the bar.
+        clearHideTimer()
+        const delta = y - anchorYRef.current
+        if (delta >= HIDE_AFTER_PX) {
+          anchorYRef.current = y
+          setNavHidden(false)
+        }
+        return
+      }
+
+      if (step < -DIRECTION_EPSILON_PX && !hiddenRef.current) {
+        const delta = y - anchorYRef.current
+        if (delta <= -HIDE_AFTER_PX) {
+          scheduleHide()
+        }
       }
     }
 
@@ -95,8 +143,9 @@ export function BottomNav() {
     return () => {
       window.removeEventListener('scroll', onScroll)
       if (frame) window.cancelAnimationFrame(frame)
+      clearHideTimer()
     }
-  }, [])
+  }, [clearHideTimer, scheduleHide, setNavHidden, showNav])
 
   const concealed = keyboardOpen || hidden
 

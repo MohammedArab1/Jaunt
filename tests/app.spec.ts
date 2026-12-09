@@ -399,6 +399,12 @@ test('hides the bottom bar on scroll up and shows it on scroll down', async ({ p
   await expect(nav).not.toHaveClass(/opacity-0/)
   await expect(nav).not.toHaveAttribute('aria-hidden', 'true')
 
+  // A fast downward scroll that rebounds must not flicker the bar.
+  await scrollTo(570)
+  await scrollTo(600)
+  await page.waitForTimeout(200)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+
   await scrollTo(0)
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0)
   await expect(nav).not.toHaveClass(/opacity-0/)
