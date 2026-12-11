@@ -381,9 +381,19 @@ test('hides the bottom bar on scroll up and shows it on scroll down', async ({ p
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(370)
   await expect(nav).toHaveClass(/opacity-0/)
 
-  await scrollTo(390)
-  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(390)
+  // Once hidden, any downward movement brings the bar straight back rather
+  // than waiting to scroll back to where the up-scroll started.
+  await scrollTo(375)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(375)
+  await expect(nav).not.toHaveClass(/opacity-0/)
+
+  await scrollTo(340)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(340)
   await expect(nav).toHaveClass(/opacity-0/)
+
+  await scrollTo(345)
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(345)
+  await expect(nav).not.toHaveClass(/opacity-0/)
 
   await scrollTo(400)
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(400)

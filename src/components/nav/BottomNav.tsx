@@ -116,12 +116,14 @@ export function BottomNav() {
 
       if (step > DIRECTION_EPSILON_PX) {
         // Any downward movement cancels a pending hide, so a fast scroll
-        // settling or bouncing cannot flicker the bar.
+        // settling or bouncing cannot flicker the bar. If the bar is already
+        // hidden, bring it straight back instead of waiting for another full
+        // threshold from the point where it disappeared.
         clearHideTimer()
         const delta = y - anchorYRef.current
-        if (delta >= HIDE_AFTER_PX) {
+        if (hiddenRef.current || delta >= HIDE_AFTER_PX) {
           anchorYRef.current = y
-          setNavHidden(false)
+          showNav()
         }
         return
       }
