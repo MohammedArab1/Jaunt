@@ -78,6 +78,8 @@ An account also works offline: after the first successful sync, account data and
 
 Signing out removes the account cache from that browser. Anything not yet synced would be lost, so the app warns you to sync first.
 
+If a device looks like it is missing data, use **Settings → Sync → Full resync**. It keeps your local changes, restarts the sync cursor from the beginning, and re-downloads a complete copy from the server without signing out.
+
 ## Install on your home screen
 
 **iPhone / iPad (Safari):**

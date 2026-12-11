@@ -33,8 +33,14 @@ export interface SyncResult {
   lastSyncedAt: number
 }
 
+// Bump this whenever the set of synced entities or their wire shape changes.
+// The version is part of the IndexedDB key, so an upgraded client starts from
+// revision 0 once and pulls a complete snapshot instead of trusting a cursor
+// that may have advanced past rows it did not understand.
+const SYNC_STATE_VERSION = 2
+
 export function syncStateKey(userId: string): string {
-  return `sync:${userId}`
+  return `sync:${userId}:v${SYNC_STATE_VERSION}`
 }
 
 function optional<T>(value: T | null | undefined): T | undefined {

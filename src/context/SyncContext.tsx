@@ -11,7 +11,7 @@ import {
 import { db } from '@/db'
 import { useAuth } from './AuthContext'
 import { subscribeLocalChanges } from '@/lib/syncBus'
-import { runSync, SyncAbortedError, syncStateKey } from '@/lib/sync'
+import { runSync, SyncAbortedError, syncStateKey, type SyncResult } from '@/lib/sync'
 import { ApiError, isNetworkError } from '@/lib/api'
 import { getErrorMessage } from '@/lib/utils'
 
@@ -23,6 +23,7 @@ interface SyncContextValue {
   lastSyncedAt: number | null
   initialSync: boolean
   syncNow: () => Promise<void>
+  fullResync: () => Promise<SyncResult | null>
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null)
@@ -34,52 +35,72 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
   const [initialSync, setInitialSync] = useState(false)
   const inFlight = useRef(false)
-  const queued = useRef(false)
+  const queued = useRef<boolean | null>(null)
+
+  const performSync = useCallback(
+    async (full = false): Promise<SyncResult | null> => {
+      if (mode !== 'account' || !user) return null
+
+      if (inFlight.current) {
+        queued.current = (queued.current ?? false) || full
+        return null
+      }
+
+      inFlight.current = true
+      setStatus('syncing')
+      setError(null)
+
+      try {
+        if (full) {
+          // Drop the high-water mark so this sync asks for a complete snapshot.
+          // Local rows stay in place; dirty rows still upload first. Deleting
+          // by prefix also clears cursors left by older app versions.
+          await db.syncMeta.where('key').startsWith(`sync:${user.id}`).delete()
+          setLastSyncedAt(null)
+        }
+
+        const result = await runSync(user.id)
+        setLastSyncedAt(result.lastSyncedAt)
+        setInitialSync(false)
+        setStatus('idle')
+        return result
+      } catch (cause) {
+        if (cause instanceof SyncAbortedError) {
+          setStatus('idle')
+          return null
+        }
+
+        if (cause instanceof ApiError && cause.status === 401) {
+          setStatus('error')
+          setError('Your session expired. Sign out and sign back in to resume sync.')
+        } else if (isNetworkError(cause)) {
+          setStatus('offline')
+          setError('Offline — changes are waiting on this device.')
+        } else {
+          setStatus('error')
+          setError(getErrorMessage(cause))
+        }
+        setInitialSync(false)
+        return null
+      } finally {
+        inFlight.current = false
+        const next = queued.current
+        queued.current = null
+        if (next !== null) {
+          window.setTimeout(() => {
+            void performSync(next)
+          }, 350)
+        }
+      }
+    },
+    [mode, user],
+  )
 
   const syncNow = useCallback(async () => {
-    if (mode !== 'account' || !user) return
+    await performSync(false)
+  }, [performSync])
 
-    if (inFlight.current) {
-      queued.current = true
-      return
-    }
-
-    inFlight.current = true
-    setStatus('syncing')
-    setError(null)
-
-    try {
-      const result = await runSync(user.id)
-      setLastSyncedAt(result.lastSyncedAt)
-      setInitialSync(false)
-      setStatus('idle')
-    } catch (cause) {
-      if (cause instanceof SyncAbortedError) {
-        setStatus('idle')
-        return
-      }
-
-      if (cause instanceof ApiError && cause.status === 401) {
-        setStatus('error')
-        setError('Your session expired. Sign out and sign back in to resume sync.')
-      } else if (isNetworkError(cause)) {
-        setStatus('offline')
-        setError('Offline — changes are waiting on this device.')
-      } else {
-        setStatus('error')
-        setError(getErrorMessage(cause))
-      }
-      setInitialSync(false)
-    } finally {
-      inFlight.current = false
-      if (queued.current) {
-        queued.current = false
-        window.setTimeout(() => {
-          void syncNow()
-        }, 350)
-      }
-    }
-  }, [mode, user])
+  const fullResync = useCallback(() => performSync(true), [performSync])
 
   useEffect(() => {
     if (mode !== 'account' || !user) {
@@ -139,8 +160,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [mode, user, syncNow])
 
   const value = useMemo<SyncContextValue>(
-    () => ({ status, error, lastSyncedAt, initialSync, syncNow }),
-    [status, error, lastSyncedAt, initialSync, syncNow],
+    () => ({ status, error, lastSyncedAt, initialSync, syncNow, fullResync }),
+    [status, error, lastSyncedAt, initialSync, syncNow, fullResync],
   )
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>

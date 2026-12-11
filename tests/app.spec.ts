@@ -17,6 +17,12 @@ function localDayKey(offset: number): string {
   return `${year}-${month}-${day}`
 }
 
+function localWeekday(offset: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date)
+}
+
 async function onboard(page: Page, name = 'Mo') {
   await page.goto('/')
   await page.getByLabel('Your name').fill(name)
@@ -1196,7 +1202,9 @@ test('maps every pinned plan and unplanned idea, with day filters', async ({ pag
   await page.getByRole('button', { name: 'Select Nishiki Market for a day' }).click()
   await page.getByRole('button', { name: 'Add to a day' }).click()
   await expect(page.getByRole('heading', { name: 'Add selected to a day' })).toBeVisible()
-  await expect(page.getByRole('radio', { name: /Wed/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(
+    page.getByRole('radio', { name: new RegExp(`^${localWeekday(0)}\\b`) }),
+  ).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('button', { name: /^Add 1 plan to/ }).click()
 
   await expect(page.getByText(/1 idea added to/)).toBeVisible()

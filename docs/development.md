@@ -63,7 +63,7 @@ docker compose up -d --build
 E2E_BASE_URL=http://localhost:8080 npm run test:account
 ```
 
-If you use a non-default port, set `E2E_BASE_URL` accordingly. Covers: registration, cross-device sync, pinned idea and plan locations, ticket file upload/download, PDF viewer rendering, completion state, offline queued edits, packing-list sync, per-traveler read-only shared lists, service-worker offline reload, importing a guest profile into an account, inviting another account into a trip, creating/revoking a read-only public link, and changing a password with other sessions signed out.
+If you use a non-default port, set `E2E_BASE_URL` accordingly. Covers: registration, cross-device sync, pinned idea and plan locations, ticket file upload/download, PDF viewer rendering, completion state, offline queued edits, packing-list sync, per-traveler read-only shared lists, service-worker offline reload, full resync recovery from a stale sync cursor, importing a guest profile into an account, inviting another account into a trip, creating/revoking a read-only public link, and changing a password with other sessions signed out.
 
 Google sign-in is not covered by the automated suite because it needs a real OAuth client. Test it manually with a Google test user after configuring `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
 

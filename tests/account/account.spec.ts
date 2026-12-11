@@ -161,6 +161,78 @@ test('syncs pinned idea and plan locations across devices', async ({ page, brows
   }
 })
 
+test('full resync recovers rows skipped by a stale cursor', async ({ page, browser }) => {
+  const email = uniqueEmail('mo.resync')
+  await register(page, email)
+
+  await page.getByRole('link', { name: 'Trips' }).click()
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('Trip name').fill('Resync trip')
+  await page.locator('#trip-start').fill(localDayKey(2))
+  await page.locator('#trip-end').fill(localDayKey(4))
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Resync trip' })).toBeVisible()
+  await page.waitForTimeout(4000)
+
+  const second = await loginOnNewDevice(browser, email)
+  try {
+    await second.page.getByRole('link', { name: 'Trips' }).click()
+    await expect(second.page.getByRole('link', { name: /Resync trip/ })).toBeVisible()
+    await second.page.waitForTimeout(1000)
+
+    // Simulate an older app build that saved a cursor beyond rows it did not
+    // understand. From now on this device would never ask for those rows.
+    await second.page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('jaunt')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('syncMeta', 'readwrite')
+        const store = transaction.objectStore('syncMeta')
+        const request = store.openCursor()
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) return
+          cursor.update({ ...cursor.value, lastRevision: 999_999_999 })
+          cursor.continue()
+        }
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+      })
+      database.close()
+    })
+
+    // A new idea from the first device now sits below the corrupted cursor.
+    await page.getByRole('link', { name: 'Open ideas for Resync trip' }).click()
+    await expect(page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+    await page.getByLabel('Idea', { exact: true }).fill('Recovered idea')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Edit Recovered idea' })).toBeVisible()
+    await page.waitForTimeout(4000)
+
+    await second.page.goto('/settings')
+    await second.page.getByRole('link', { name: 'Trips' }).click()
+    await second.page.getByRole('link', { name: /Resync trip/ }).click()
+    await second.page.getByRole('link', { name: 'Open ideas for Resync trip' }).click()
+    await expect(second.page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+    await expect(second.page.getByRole('button', { name: 'Edit Recovered idea' })).toHaveCount(0)
+
+    await second.page.goto('/settings')
+    await second.page.getByRole('button', { name: 'Full resync' }).click()
+    await expect(second.page.getByText(/Full resync complete/)).toBeVisible()
+
+    await second.page.getByRole('link', { name: 'Trips' }).click()
+    await second.page.getByRole('link', { name: /Resync trip/ }).click()
+    await second.page.getByRole('link', { name: 'Open ideas for Resync trip' }).click()
+    await expect(second.page.getByRole('heading', { name: 'Ideas', exact: true })).toBeVisible()
+    await expect(second.page.getByRole('button', { name: 'Edit Recovered idea' })).toBeVisible()
+  } finally {
+    await second.close()
+  }
+})
+
 test('keeps working offline and syncs queued edits afterward', async ({ page, context, browser }) => {
   const email = uniqueEmail('mo.offline')
   await register(page, email)

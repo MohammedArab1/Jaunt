@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Cloud,
   CloudOff,
+  DatabaseBackup,
   Download,
   Import as ImportIcon,
   KeyRound,
@@ -52,7 +53,7 @@ interface GuestStats {
 export function AccountSettingsPage() {
   const { user, logout, deleteAccount, updateAccount, refreshUser } = useAuth()
   const { guestProfiles } = useProfile()
-  const { status, error, lastSyncedAt, syncNow } = useSync()
+  const { status, error, lastSyncedAt, syncNow, fullResync } = useSync()
   const { toast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const userId = user?.id ?? ''
@@ -60,6 +61,7 @@ export function AccountSettingsPage() {
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [resyncing, setResyncing] = useState(false)
   const [providers, setProviders] = useState<AuthProvider[]>([])
   const [importTarget, setImportTarget] = useState<Profile | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
@@ -172,6 +174,18 @@ export function AccountSettingsPage() {
     toast(`Imported ${imported.join(', ')}.`, 'success', 5000)
     setImportTarget(null)
     void syncNow()
+  }
+
+  const resync = async () => {
+    setResyncing(true)
+    try {
+      const result = await fullResync()
+      if (result) {
+        toast('Full resync complete — your trips, plans, and ideas are up to date.', 'success', 5000)
+      }
+    } finally {
+      setResyncing(false)
+    }
   }
 
   const downloadData = async () => {
@@ -344,6 +358,21 @@ export function AccountSettingsPage() {
               <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-muted/60">Plans</p>
               <p className="font-display text-lg font-extrabold text-fg">{planCount}</p>
             </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-fg/[0.06] pt-3">
+            <p className="text-[10px] font-medium leading-relaxed text-muted/70">
+              Missing something? Download a fresh copy from the server.
+            </p>
+            <button
+              type="button"
+              onClick={() => void resync()}
+              disabled={syncing || resyncing}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-fg/10 bg-fg/[0.03] px-2.5 py-1.5 text-[10px] font-extrabold text-muted transition hover:border-fg/20 hover:text-fg disabled:opacity-50"
+            >
+              <DatabaseBackup className={`h-3 w-3 ${resyncing ? 'animate-spin' : ''}`} />
+              {resyncing ? 'Resyncing' : 'Full resync'}
+            </button>
           </div>
         </div>
       </section>
