@@ -1215,6 +1215,75 @@ test('maps every pinned plan and unplanned idea, with day filters', async ({ pag
   await expect(page.getByText('Loose stop')).toBeVisible()
 })
 
+test('pins plans from pasted coordinates and map links', async ({ page }) => {
+  let placeSearches = 0
+  await page.route('**/api/places**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/places/resolve') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: 'https://www.google.com/maps/place/Nishiki+Market/@35.005,135.7655,17z',
+        }),
+      })
+      return
+    }
+
+    placeSearches += 1
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ results: [] }),
+    })
+  })
+
+  const pasteInto = async (label: string, text: string) => {
+    await page.getByLabel(label).evaluate((element, value) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', value)
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      )
+    }, text)
+  }
+
+  await onboard(page, 'Paster')
+  await createTrip(page, 'Paste trip', localDayKey(0), localDayKey(2))
+
+  await page.locator('main').getByRole('button', { name: 'Add a plan', exact: true }).first().click()
+  await page.getByLabel('What is it?').fill('Coordinate plan')
+  await pasteInto('Address or place', '35.0035, 135.764')
+  await expect(page.getByLabel('Address or place')).toHaveValue('35.0035, 135.764')
+  await expect(page.getByText('Pinned to the map')).toBeVisible()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Coordinate plan' })).toBeVisible()
+
+  await page.locator('main').getByRole('button', { name: 'Add a plan', exact: true }).first().click()
+  await page.getByLabel('What is it?').fill('Link plan')
+  await pasteInto(
+    'Address or place',
+    'https://www.google.com/maps/place/Nishiki+Market/@35.005,135.7655,17z',
+  )
+  await expect(page.getByLabel('Address or place')).toHaveValue('Nishiki Market')
+  await expect(page.getByText('Pinned to the map')).toBeVisible()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Link plan' })).toBeVisible()
+
+  await page.locator('main').getByRole('button', { name: 'Add a plan', exact: true }).first().click()
+  await page.getByLabel('What is it?').fill('Short link plan')
+  await pasteInto('Address or place', 'https://maps.app.goo.gl/short-link')
+  await expect(page.getByLabel('Address or place')).toHaveValue('Nishiki Market')
+  await expect(page.getByText('Pinned to the map')).toBeVisible()
+  await page.getByRole('button', { name: 'Add plan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View Short link plan' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Open map for Paste trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Map', exact: true })).toBeVisible()
+  await expect(page.locator('.jaunt-map-marker')).toHaveCount(3)
+  expect(placeSearches).toBe(0)
+})
+
 test('groups ideas on the map for a multi-city trip', async ({ page }) => {
   await page.route('**/api/places**', async (route) => {
     const url = new URL(route.request().url())
@@ -1429,7 +1498,7 @@ test('shows per-city weather, plan weather, and cached weather offline', async (
   await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Lisbon' })
   await page.getByLabel('Address or place').fill('Miradouro')
   await expect(
-    page.getByText('No places found. You can keep the text as an address.'),
+    page.getByText('No places found. Keep the text as an address, or paste coordinates or a map link.'),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Time', exact: true }).click()
   await page.getByLabel('Start time', { exact: true }).fill('18:30')

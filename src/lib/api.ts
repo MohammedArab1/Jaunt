@@ -148,6 +148,12 @@ export const api = {
     })
   },
 
+  resolveMapLink: (url: string) =>
+    request<{ url: string }>(
+      `/api/places/resolve?url=${encodeURIComponent(url)}`,
+      { timeoutMs: 12_000 },
+    ),
+
   weather: (params: {
     name?: string
     latitude?: number

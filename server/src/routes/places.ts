@@ -7,6 +7,7 @@ const router = Router()
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
 const PHOTON_RETRY_MS = 60_000
 const USER_AGENT = 'Jaunt/1.2 (self-hosted travel planner)'
+const SHORT_MAP_HOSTS = new Set(['maps.app.goo.gl', 'goo.gl'])
 
 const limiter = rateLimit({
   windowMs: 60 * 1000,
@@ -15,6 +16,16 @@ const limiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many place searches. Wait a moment and try again.' },
 })
+
+function isAllowedMapRedirect(host: string): boolean {
+  const lower = host.toLowerCase()
+  return (
+    SHORT_MAP_HOSTS.has(lower) ||
+    lower === 'maps.google.com' ||
+    lower === 'maps.apple.com' ||
+    /(^|\.)google\.[a-z]{2,}(\.[a-z]{2,})?$/.test(lower)
+  )
+}
 
 interface PhotonProperties {
   name?: string
@@ -246,17 +257,99 @@ async function searchPlaces(
   lat: number | undefined,
   lng: number | undefined,
 ): Promise<PlaceResult[]> {
+  let photonResults: PlaceResult[] | null = null
+
   if (Date.now() >= photonRetryAt) {
     try {
-      return await searchPhoton(query, lat, lng)
+      photonResults = await searchPhoton(query, lat, lng)
+      if (photonResults.length > 0) return photonResults
+      // Photon often understands venue names but not full street addresses.
+      // When it answers with no matches, ask Nominatim before giving up.
     } catch (error) {
       photonRetryAt = Date.now() + PHOTON_RETRY_MS
       console.error('Photon place search failed, trying Nominatim:', error)
     }
   }
 
-  return searchNominatim(query, lat, lng)
+  try {
+    return await searchNominatim(query, lat, lng)
+  } catch (error) {
+    // If Photon already answered successfully, a failed fallback should not
+    // turn a valid "no matches" response into an error.
+    if (photonResults !== null) {
+      console.error('Nominatim place search failed:', error)
+      return photonResults
+    }
+    throw error
+  }
 }
+
+router.get('/resolve', limiter, async (req, res) => {
+  const raw = String(req.query.url ?? '').trim().slice(0, 2_000)
+  let current: URL
+  try {
+    current = new URL(raw)
+  } catch {
+    res.status(400).json({ error: 'Invalid map link.' })
+    return
+  }
+
+  const initialHost = current.hostname.toLowerCase()
+  if (
+    !/^https?:$/.test(current.protocol) ||
+    !SHORT_MAP_HOSTS.has(initialHost) ||
+    (initialHost === 'goo.gl' && !current.pathname.startsWith('/maps'))
+  ) {
+    res.status(400).json({ error: 'That is not a short map link.' })
+    return
+  }
+
+  try {
+    for (let hop = 0; hop < 5; hop += 1) {
+      const response = await fetch(current, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5_000),
+        headers: {
+          Accept: 'text/html',
+          'User-Agent': USER_AGENT,
+        },
+      })
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location')
+        await response.body?.cancel().catch(() => undefined)
+        if (!location) {
+          res.status(502).json({ error: 'That map link did not point anywhere.' })
+          return
+        }
+
+        let next: URL
+        try {
+          next = new URL(location, current)
+        } catch {
+          res.status(502).json({ error: 'That map link did not point anywhere.' })
+          return
+        }
+        if (!isAllowedMapRedirect(next.hostname)) {
+          res.status(400).json({ error: 'That map link points to an unsupported site.' })
+          return
+        }
+        current = next
+        continue
+      }
+
+      await response.body?.cancel().catch(() => undefined)
+      res.setHeader('Cache-Control', 'no-store')
+      res.json({ url: current.toString() })
+      return
+    }
+
+    res.status(502).json({ error: 'That map link redirected too many times.' })
+  } catch (error) {
+    console.error('Map link resolution failed:', error)
+    res.status(502).json({ error: 'Could not open that map link.' })
+  }
+})
 
 router.get('/', limiter, async (req, res) => {
   const query = String(req.query.q ?? '').trim().slice(0, 120)
@@ -290,11 +383,15 @@ router.get('/', limiter, async (req, res) => {
   try {
     const results = await searchPlaces(query, lat, lng)
 
-    if (cache.size >= CACHE_MAX_ENTRIES) {
-      const oldest = cache.keys().next().value
-      if (oldest) cache.delete(oldest)
+    // Don't cache empty answers: a provider can miss a query once and find it
+    // on the next attempt (or after the Photon circuit closes again).
+    if (results.length > 0) {
+      if (cache.size >= CACHE_MAX_ENTRIES) {
+        const oldest = cache.keys().next().value
+        if (oldest) cache.delete(oldest)
+      }
+      cache.set(key, { expires: Date.now() + CACHE_TTL_MS, results })
     }
-    cache.set(key, { expires: Date.now() + CACHE_TTL_MS, results })
 
     res.setHeader('Cache-Control', 'public, max-age=600')
     res.json({ results })

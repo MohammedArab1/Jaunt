@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Check, Loader2, MapPin, X } from 'lucide-react'
 import type { PlaceOption } from '@/types'
 import { api, isNetworkError } from '@/lib/api'
+import { findShortMapLink, parsePinnedPlace, type ParsedPinnedPlace } from '@/lib/placeLink'
 import { cn, isImeComposing } from '@/lib/utils'
 
 export interface PlaceValue {
@@ -86,7 +87,7 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
         setOptions(response.results)
         setOpen(response.results.length > 0)
         if (response.results.length === 0) {
-          setError('No places found. You can keep the text as an address.')
+          setError('No places found. Keep the text as an address, or paste coordinates or a map link.')
         }
       } catch (cause) {
         if (cancelled) return
@@ -94,8 +95,8 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
         setOpen(false)
         setError(
           isNetworkError(cause)
-            ? 'Place search needs a connection. You can keep the text as an address.'
-            : 'No place suggestions right now. You can keep the text as an address.',
+            ? 'Place search needs a connection. Keep the text as an address or paste coordinates or a map link.'
+            : 'No place suggestions right now. Keep the text as an address or paste coordinates or a map link.',
         )
       } finally {
         if (!cancelled) setLoading(false)
@@ -117,6 +118,52 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
       longitude: next === value.location ? value.longitude : undefined,
       placeId: next === value.location ? value.placeId : undefined,
     })
+  }
+
+  const applyPinned = (parsed: ParsedPinnedPlace) => {
+    setQuery(parsed.label)
+    setOptions([])
+    setOpen(false)
+    setLoading(false)
+    setError(null)
+    setActiveIndex(-1)
+    onChange({
+      location: parsed.label,
+      latitude: parsed.latitude,
+      longitude: parsed.longitude,
+      placeId: undefined,
+    })
+  }
+
+  const handlePaste = async (event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData('text')
+    const parsed = parsePinnedPlace(text)
+    if (parsed) {
+      event.preventDefault()
+      applyPinned(parsed)
+      return
+    }
+
+    const shortLink = findShortMapLink(text)
+    if (!shortLink) return
+
+    event.preventDefault()
+    setLoading(true)
+    setError(null)
+    setOpen(false)
+    try {
+      const response = await api.resolveMapLink(shortLink)
+      const resolved = parsePinnedPlace(response.url)
+      if (resolved) {
+        applyPinned(resolved)
+      } else {
+        setError('Could not read that map link. Open it and paste the full URL or coordinates.')
+      }
+    } catch {
+      setError('Could not read that map link. Open it and paste the full URL or coordinates.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const choose = (place: PlaceOption) => {
@@ -157,6 +204,12 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
       if (open && activeIndex >= 0 && options[activeIndex]) {
         event.preventDefault()
         choose(options[activeIndex])
+        return
+      }
+      const parsed = parsePinnedPlace(query)
+      if (parsed) {
+        event.preventDefault()
+        applyPinned(parsed)
       }
       return
     }
@@ -186,6 +239,11 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
           id={id}
           value={query}
           onChange={(event) => updateText(event.target.value)}
+          onPaste={handlePaste}
+          onBlur={(event) => {
+            const parsed = parsePinnedPlace(event.currentTarget.value)
+            if (parsed) applyPinned(parsed)
+          }}
           onFocus={() => {
             if (options.length > 0) setOpen(true)
           }}
@@ -235,7 +293,7 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
         ) : (
           <>
             <MapPin className="h-3 w-3" />
-            Search to pin this place, or keep a rough address.
+            Search to pin, keep a rough address, or paste coordinates or a map link.
           </>
         )}
       </p>
@@ -282,7 +340,7 @@ export function PlaceCombobox({ id, value, near, onChange }: PlaceComboboxProps)
           ))}
 
           <p className="border-t border-fg/[0.06] px-3.5 py-2 text-[9px] font-medium leading-relaxed text-muted/50">
-            Search by Photon · OpenStreetMap contributors
+            Search by Photon + Nominatim · OpenStreetMap contributors
           </p>
         </div>
       ) : null}
